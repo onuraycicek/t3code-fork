@@ -158,6 +158,7 @@ import { ActivityShimmerOverlay } from "../chat/TimelineRowParts";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
+import { SidebarCompactThreadRow } from "../../fork/SidebarCompactThreadRow";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
 // status and auth on every provider; leaving those out keeps each
@@ -2067,6 +2068,64 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           {multiline ? metaLine : null}
         </ThreadHoverCardTrigger>
       </li>
+    );
+  }
+
+  if (props.hideProjectLabel) {
+    return (
+      <SidebarCompactThreadRow
+        threadKey={threadKey}
+        liProps={{ ...sortableRootProps, ...fileDropHandlers }}
+        rowProps={{
+          ref: rowRef,
+          role: "treeitem",
+          tabIndex: -1,
+          ...{
+            "data-sidebar-row": threadKey,
+            "data-sidebar-parent": props.navigationParent,
+          },
+          "aria-label": accessibility.label,
+          "aria-current": accessibility.current,
+          "aria-busy": isRegeneratingTitle || undefined,
+          className: rowSurfaceClassName,
+          onClick: handleClick,
+          onDoubleClick: handleDoubleClick,
+          onKeyDown: handleKeyDown,
+          onContextMenu: handleContextMenu,
+        }}
+        tooltipDisabled={snoozeMenuOpen || !!sortable?.isDragging}
+        tooltip={detailsTooltip}
+        accessibleTitle={accessibleTitle}
+        renameInput={isRenaming && canOperateThread ? title : null}
+        title={thread.title}
+        isActive={props.isActive}
+        isUnread={isUnread}
+        isWoke={isWoke}
+        needsInput={status === "input"}
+        receded={shouldRecede}
+        statusIcon={topStatus?.icon === "done" || topStatus?.icon == null ? null : topStatus.icon}
+        statusClassName={topStatus?.className}
+        draftIndicator={draftIndicator}
+        timeLabel={<RelativeTimeLabel timestamp={threadTimeTimestamp(thread)} />}
+        onDiscardDraft={hasUnsentDraft ? handleDiscardDraftClick : undefined}
+        snoozeOpen={snoozeMenuOpen}
+        snoozeButton={
+          showSnoozeButton ? (
+            <SnoozeMenuButton
+              open={snoozeMenuOpen}
+              onOpenChange={setSnoozeMenuOpen}
+              onSnooze={handleSnoozePreset}
+              timestampFormat={props.timestampFormat}
+            />
+          ) : null
+        }
+        onSettle={props.settlementSupported ? handleSettleClick : undefined}
+        onSettlePointerDown={handleActionPointerDown}
+        dragBadge={dragDestination}
+        dragging={!!sortable?.isDragging}
+        sweeping={props.sweepAction !== null}
+        jumpHint={props.jumpLabel ? <JumpHintBadge label={props.jumpLabel} /> : null}
+      />
     );
   }
 
