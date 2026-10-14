@@ -9,6 +9,7 @@ import {
   appleSpeechTranscribe,
 } from "./methods/appleSpeech.ts";
 import * as DesktopIpc from "./DesktopIpc.ts";
+import { installForkKeepAwake } from "../fork/keepAwake.ts";
 import { installNotificationBadge } from "./methods/notificationBadge.ts";
 import * as ThreadNotificationsIpc from "./methods/threadNotifications.ts";
 import * as DesktopThreadNotifications from "../app/DesktopThreadNotifications.ts";
@@ -112,6 +113,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(ThreadNotificationsIpc.show);
   yield* ipc.handle(ThreadNotificationsIpc.close);
   yield* ipc.handle(ThreadNotificationsIpc.setReady);
+  yield* installForkKeepAwake();
   yield* PreviewIpc.installPreviewEventForwarding();
 
   yield* ipc.handle(AppActivationIpc.setReady);
