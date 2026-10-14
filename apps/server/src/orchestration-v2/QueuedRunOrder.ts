@@ -1,3 +1,4 @@
+import { forkWakeFirst } from "../fork/queueHold.ts";
 import type {
   OrchestrationV2ConversationMessage,
   OrchestrationV2Run,
@@ -36,6 +37,7 @@ export function queuedRunsInDeliveryOrder(
     .filter((run) => run.status === "queued")
     .toSorted(
       (left, right) =>
+        forkWakeFirst(projection, left, right) ||
         (left.queuePosition ?? left.ordinal) - (right.queuePosition ?? right.ordinal) ||
         left.ordinal - right.ordinal,
     );
@@ -55,7 +57,9 @@ export function queuedRunsInDeliveryOrder(
       if (
         run !== undefined &&
         (next === undefined ||
-          DateTime.toEpochMillis(run.requestedAt) < DateTime.toEpochMillis(next.run.requestedAt))
+          (forkWakeFirst(projection, run, next.run) ||
+            DateTime.toEpochMillis(run.requestedAt) - DateTime.toEpochMillis(next.run.requestedAt)) <
+            0)
       ) {
         next = { lane, run };
       }
