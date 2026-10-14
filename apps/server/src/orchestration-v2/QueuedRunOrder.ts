@@ -1,4 +1,5 @@
 import type { MessageId } from "@t3tools/contracts/baseSchemas";
+import { forkWakeFirst } from "../fork/queueHold.ts";
 import type {
   OrchestrationV2ConversationMessage,
   OrchestrationV2Run,
@@ -79,7 +80,7 @@ export function queuedRunsInDeliveryOrder(
   for (const message of projection.messages) {
     if (queuedIds.has(message.id)) laneByMessageId.set(message.id, queueLane(message));
   }
-  queued.sort(byQueuePosition);
+  queued.sort((left, right) => forkWakeFirst(projection, left, right) || byQueuePosition(left, right));
   const laneOf = (run: OrchestrationV2Run) => laneByMessageId.get(run.userMessageId) ?? "message";
   if (queued.every((run) => laneOf(run) === "message")) return queued;
   const lanes = LANES.map((lane) => ({
@@ -98,7 +99,9 @@ export function queuedRunsInDeliveryOrder(
       if (
         run !== undefined &&
         (next === undefined ||
-          DateTime.toEpochMillis(run.requestedAt) < DateTime.toEpochMillis(next.run.requestedAt))
+          (forkWakeFirst(projection, run, next.run) ||
+            DateTime.toEpochMillis(run.requestedAt) - DateTime.toEpochMillis(next.run.requestedAt)) <
+            0)
       ) {
         next = { lane, run };
       }
