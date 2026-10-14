@@ -8,6 +8,7 @@ import {
   type SidebarListMarker,
   type SidebarSection,
 } from "./Sidebar.logic";
+import { projectGroupedActiveRows } from "../fork/sidebarProjectGroups.logic";
 
 const stationary = { x: 0, y: 0, scaleX: 1, scaleY: 1 };
 const hidden = { ...stationary, scaleY: 0 };
@@ -22,7 +23,7 @@ function offsetBy(y: number) {
   }
   return offset;
 }
-type Row = Exclude<SidebarListItem, { kind: "marker" }>;
+type Row = Extract<SidebarListItem, { kind: "thread" | "group" }>;
 type Layout = Parameters<SortingStrategy>[0];
 const isShelfHeader = (item: SidebarListItem | undefined) =>
   item?.kind === "marker" &&
@@ -121,7 +122,8 @@ export function createSidebarCollisionDetection(
   return (args) => {
     const { active, pointerCoordinates: pointer, droppableRects: rects, collisionRect } = args;
     const source = items?.find(
-      (item): item is Row => item.kind !== "marker" && item.key === active.id,
+      (item): item is Row =>
+        (item.kind === "thread" || item.kind === "group") && item.key === active.id,
     );
     const boundary = args.droppableContainers
       .find((container) => container.id === dividerId)
@@ -197,7 +199,8 @@ export function createSidebarSortingStrategy(input: {
   function project({ rects, activeIndex, overIndex }: Layout) {
     const active = items[activeIndex];
     const over = items[overIndex] ?? active;
-    if (!active || active.kind === "marker" || !over || !rects[0]) return [];
+    if (!active || !over || !rects[0] || (active.kind !== "thread" && active.kind !== "group"))
+      return [];
     const target = resolveSidebarDropTarget(items, active.key, sidebarListItemId(over));
     if (!target) return [];
     // A heading drags its members with it.
@@ -226,6 +229,7 @@ export function createSidebarSortingStrategy(input: {
         }
         continue;
       }
+      if (item.kind !== "thread" && item.kind !== "group") continue;
       if (item.kind === "thread" && item.hidden) continue;
       // Rows under a group heading have their own height.
       if (item.kind === "thread" && item.group === undefined) {
@@ -289,7 +293,9 @@ export function createSidebarSortingStrategy(input: {
     const projected: SidebarListItem[] = [];
     const marker = (name: SidebarListMarker) => projected.push({ kind: "marker", marker: name });
     const section = (name: "active" | "settled") => {
-      if (groups[name].length > 0) projected.push(...groups[name]);
+      const rows =
+        name === "active" ? projectGroupedActiveRows(items, groups.active) : groups[name];
+      if (rows.length > 0) projected.push(...rows);
       else marker(`${name}-placeholder`);
     };
     marker("pinned-header");

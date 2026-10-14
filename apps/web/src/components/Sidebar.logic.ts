@@ -64,6 +64,12 @@ import { isModelPickerOpen, subscribeToModelPickerVisibility } from "../modelPic
 import { shortcutModifierStore } from "../shortcutModifierState";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
+import {
+  isSidebarProjectListItem,
+  sidebarProjectListItemId,
+  withProjectGroupedActiveOrder,
+  type SidebarProjectListItem,
+} from "../fork/sidebarProjectItems";
 
 export function shouldNavigateAfterThreadPark(input: {
   readonly threadKey: string;
@@ -233,6 +239,7 @@ export type SidebarListItem =
       readonly group?: string;
       /** A member of a collapsed group. It keeps its place in the order and draws no row. */
       readonly hidden?: true;
+      readonly projectKey?: string;
     }
   | {
       /** A thread group's heading. Its members follow it. */
@@ -242,9 +249,11 @@ export type SidebarListItem =
       readonly group: string;
       readonly collapsed?: true;
     }
-  | { readonly kind: "marker"; readonly marker: SidebarListMarker };
+  | { readonly kind: "marker"; readonly marker: SidebarListMarker }
+  | SidebarProjectListItem;
 
 export function sidebarListItemId(item: SidebarListItem): string {
+  if (isSidebarProjectListItem(item)) return sidebarProjectListItemId(item);
   return item.kind === "marker" ? sidebarMarkerId(item.marker) : item.key;
 }
 
@@ -303,7 +312,7 @@ export function resolveSidebarDropTarget(
   const overIndex = items.findIndex((item) => sidebarListItemId(item) === overId);
   const active = items[activeIndex];
   const over = items[overIndex];
-  if (!active || !over || active.kind === "marker") return null;
+  if (!active || !over || active.kind === "marker" || isSidebarProjectListItem(active)) return null;
   let end = activeIndex + 1;
   if (active.kind === "group") while (inGroup(items[end], active.group)) end += 1;
   const block = items.slice(activeIndex, end);
@@ -312,7 +321,7 @@ export function resolveSidebarDropTarget(
   let at = down ? Math.max(activeIndex, overIndex - block.length + 1) : overIndex;
   const prior = rest[at - 1];
   if (active.kind === "group") {
-    const host = prior?.kind === "marker" ? undefined : prior?.group;
+    const host = prior?.kind === "thread" || prior?.kind === "group" ? prior.group : undefined;
     if (host !== undefined && inGroup(rest[at], host)) {
       if (down) while (inGroup(rest[at], host)) at += 1;
       else {
@@ -348,6 +357,7 @@ export function resolveSidebarDropTarget(
         break;
       continue;
     }
+    if (isSidebarProjectListItem(item)) continue;
     (currentSection === "pinned" ? pinnedRows : activeRows).push(item.key);
     if (item.kind === "thread")
       (currentSection === "pinned" ? pinnedOrder : activeOrder).push(item.key);
@@ -392,6 +402,7 @@ export function resolveSidebarDropTarget(
         ? lead(index + step, step)
         : null;
     }
+    if (isSidebarProjectListItem(item)) return lead(index + step, step);
     // In Active, a unit is bounded only by units of its own kind.
     if (section === "active" && loose(item) === (group !== null)) return lead(index + step, step);
     if (loose(item)) return item.key;
@@ -414,7 +425,7 @@ export function resolveSidebarDropTarget(
       : undefined;
   let top = at;
   if (joins) while (inGroup(moved[top - 1], group)) top -= 1;
-  return {
+  return withProjectGroupedActiveOrder(items, moved, at, active.key, {
     ...(heir === undefined ? {} : { heir }),
     ...(joins ? { above: moved.slice(top, at).map(sidebarListItemId) } : {}),
     ...(at === activeIndex && group === own ? { stays: true as const } : {}),
@@ -436,7 +447,7 @@ export function resolveSidebarDropTarget(
           },
         }
       : {}),
-  };
+  });
 }
 
 type SidebarThreadDropPlan =

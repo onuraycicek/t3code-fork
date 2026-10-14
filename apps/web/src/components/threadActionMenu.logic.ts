@@ -501,6 +501,7 @@ export function buildSidebarThreadMenuItems(
             },
           ]
         : []),
+      ...(state.canOpenInSplit ? [{ id: "open-in-split" as const, label: "Open in split" }] : []),
       ...submenuOrSingle(
         {
           id: "hand-off",
