@@ -7,6 +7,7 @@ import { m, type MessageResolver } from "../i18n/messages";
 export type ThreadActionMenuId =
   | "find"
   | "popout"
+  | "open-in-split"
   | "new-thread-on-branch"
   | "turn-into-project"
   | "project-settings"
@@ -125,6 +126,8 @@ export interface ThreadActionMenuState {
   readonly isRunning: boolean;
   /** The server marks unread against the latest run's completion, so in-flight runs cannot be. */
   readonly hasCompletedRun: boolean;
+  /** Offers "Open in split" (fork: split chat panes). Omitted on surfaces without it. */
+  readonly canOpenInSplit?: boolean;
   readonly supports: {
     readonly settlement: boolean;
     readonly autoSettleOptOut: boolean;
@@ -552,6 +555,9 @@ export function buildThreadActionMenuItems(
                 icon: "square-arrow-out-up-right",
               },
         ]
+      : []),
+    ...(state.canOpenInSplit
+      ? [{ id: "open-in-split" as const, label: "Open in split", icon: "panel-right" }]
       : []),
     ...(state.branch
       ? [
