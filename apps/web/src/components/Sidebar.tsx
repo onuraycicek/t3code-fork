@@ -268,6 +268,11 @@ import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { TooltipScrollDismissArea } from "./ui/tooltip";
+import { openChatPaneSplit, useChatPanesStore } from "../fork/chatPanesStore";
+import { SidebarProjectGroupRow } from "../fork/SidebarProjectGroupRows";
+import { isSidebarProjectDropAllowed } from "../fork/sidebarProjectGroups.logic";
+import { isSidebarProjectListItem } from "../fork/sidebarProjectItems";
+import { useSidebarProjectGrouping } from "../fork/useSidebarProjectGrouping";
 import {
   composerDraftHasUserContent,
   DraftId,
@@ -453,6 +458,8 @@ function useSidebarThreads(input: {
   readonly folderGroups: readonly SidebarProjectSnapshot[] | null;
   // Keeps folders with no active threads, so a project the user filtered to or pinned can start one.
   readonly keepEmptyFolders: (group: SidebarProjectSnapshot) => boolean;
+  readonly projectGroups: readonly SidebarProjectSnapshot[];
+  readonly projectGroupByScopeKey: ReadonlyMap<string, SidebarProjectSnapshot>;
 }) {
   const {
     projectScopeKey,
@@ -580,10 +587,18 @@ function useSidebarThreads(input: {
             canShowLess: showAll && hidden.length > 0,
           };
         });
+  const grouping = useSidebarProjectGrouping({
+    activeThreads,
+    projectGroups: input.projectGroups,
+    projectGroupByScopeKey: input.projectGroupByScopeKey,
+    // Boring-mode folders already group active threads.
+    projectFilterActive: scopedProjectKeys !== null || folderGroups !== null,
+    routeThreadKey: routeRowThreadKey,
+  });
   const orderedThreads = [
     ...pinnedThreads,
     ...(projectFolders === null
-      ? activeThreads
+      ? grouping.visibleActiveThreads
       : projectFolders.flatMap((folder) => folder.threads)),
     ...visibleWorkingThreads,
     ...visibleSnoozedThreads,
@@ -601,6 +616,7 @@ function useSidebarThreads(input: {
   }
   return {
     ...partition,
+    grouping,
     threads,
     workingShelfEnabled,
     searchableThreads: [
@@ -1121,6 +1137,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeDraftRedirect,
   );
   const routeThreadKey = routeThreadRef ? scopedThreadKey(routeThreadRef) : null;
+  const routeThreadRefRef = useRef(routeThreadRef);
 
   // A selection made under one scope can hold threads the next scope hides.
   // The viewport outlives the scope and does not anchor, so a new list starts at the top.
@@ -1408,12 +1425,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     activeKeys,
     pinnedKeysById,
     activeKeysById,
+    grouping,
   } = useSidebarThreads({
     projectScopeKey,
     scopedProjectKeys,
     serverConfigs,
     connectedEnvironmentIds,
     optimisticDrop,
+    projectGroups,
+    projectGroupByScopeKey,
     threads: listedThreads,
     delegatedUnderParent,
     routeRowThreadKey,
@@ -1918,6 +1938,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const sectionByThreadKeyRef = useRef(sectionByThreadKey);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes committed list data to refs read by stable drag and sweep callbacks
   useLayoutEffect(() => {
+    routeThreadRefRef.current = routeThreadRef;
     projectGroupsRef.current = projectGroups;
     orderedThreadKeysRef.current = orderedThreadKeys;
     threadByKeyRef.current = threadByKey;
@@ -2058,7 +2079,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     ): SidebarListItem[] =>
       list.map((thread) => {
         const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
-        return { kind: "thread", key, section };
+        return { kind: "thread", key, section, ...grouping.threadItemProps(thread) };
       });
     // Boring mode keeps a pinned open project or one the user filtered to, so it can start a thread.
     if (
@@ -2078,7 +2099,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     items.push({ kind: "marker", marker: "pinned-divider" });
     const activeRows = rowsOf(activeThreads, "active");
     items.push({ kind: "marker", marker: "active-placeholder" });
-    items.push(...activeRows);
+    items.push(...grouping.activeItems(activeRows));
     if (workingThreads.length > 0) {
       items.push({ kind: "marker", marker: "working-header" });
       items.push(...rowsOf(visibleWorkingThreads, "working"));
@@ -2095,7 +2116,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   })();
   // Preserve the list while streamed updates leave order unchanged to retain row memoization.
   const sidebarListItemsKey = sidebarListItemsFresh
-    .map((item) => (item.kind === "thread" ? item.section + ":" + item.key : item.marker))
+    .map((item) =>
+      item.kind === "thread" ? item.section + ":" + item.key : sidebarListItemId(item),
+    )
     .join("\n");
   const [sidebarListItemsState, setSidebarListItems] = useState(sidebarListItemsFresh);
   const [sidebarListItemsKeyState, setSidebarListItemsKeyState] = useState(sidebarListItemsKey);
@@ -2186,6 +2209,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (source === undefined) return createSidebarCollisionDetection(() => false);
     return createSidebarCollisionDetection(
       (id) => {
+        if (!isSidebarProjectDropAllowed(sidebarListItems, draggedThreadKey, id)) return false;
         const target = resolveSidebarDropTarget(sidebarListItems, draggedThreadKey, id);
         if (target === null) return false;
         return (
@@ -2801,6 +2825,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             buildThreadActionMenuItems({
+              canOpenInSplit:
+                useChatPanesStore.getState().root !== null ||
+                (routeThreadRefRef.current !== null &&
+                  scopedThreadKey(routeThreadRefRef.current) !== threadKey),
               canOperate: readEnvironmentScope(
                 threadRef.environmentId,
                 AuthOrchestrationOperateScope,
@@ -2868,6 +2896,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           return;
         }
         switch (clicked.value) {
+          case "open-in-split":
+            if (openChatPaneSplit(routeThreadRefRef.current, threadRef, "right")) {
+              void navigateToThread(threadRef);
+            }
+            return;
           case "filter-by-project":
             if (threadProjectGroup) {
               setProjectScopeKeys(
@@ -3654,6 +3687,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               ? `shelf:${section}`
                               : undefined)
                           }
+                          hideProjectLabel={grouping.hidesProjectLabel(section)}
                           variantAction={
                             section === "snoozed"
                               ? "unsnooze"
@@ -3747,6 +3781,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         // Folders draw active rows in their own place below.
                         if (projectFolders !== null && item.section === "active") continue;
                         items.push(renderThreadRow(threadByKey.get(item.key)!, item.section));
+                        continue;
+                      }
+                      if (isSidebarProjectListItem(item)) {
+                        items.push(
+                          <SidebarProjectGroupRow
+                            key={sidebarListItemId(item)}
+                            item={item}
+                            project={grouping.projectOf(item.projectKey)}
+                            onToggle={grouping.toggleProject}
+                            onShowMore={grouping.showMore}
+                          />,
+                        );
                         continue;
                       }
                       if (projectFolders !== null && item.marker === "active-placeholder") {
