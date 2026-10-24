@@ -7,6 +7,7 @@ import { withTerminalLease } from "../workspace/workspaceLease.ts";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ResourceMonitorProcessTableEntry } from "@t3tools/contracts/resourceTelemetry";
 import { ClaudeSettings, CodexSettings } from "@t3tools/contracts/settings";
+import { forkMakeTerminalMove } from "../fork/terminalMove.ts";
 import {
   DEFAULT_TERMINAL_ID,
   DEFAULT_MAX_TERMINAL_BUFFER_BYTES,
@@ -33,6 +34,8 @@ import {
   type TerminalAttachStreamEvent,
   type TerminalClearInput,
   type TerminalCloseInput,
+  type TerminalMoveInput,
+  type TerminalMoveResult,
   type TerminalEvent,
   type TerminalMetadataStreamEvent,
   type TerminalOpenInput,
@@ -271,6 +274,9 @@ export class TerminalManager extends Context.Service<
     ) => Effect.Effect<void, TerminalError>;
 
     readonly closeOnSettle: (input: { readonly threadId: string }) => Effect.Effect<void>;
+
+    /** Fork: hands a live session to another thread (see fork/terminalMove.ts). */
+    readonly move: (input: TerminalMoveInput) => Effect.Effect<TerminalMoveResult, TerminalError>;
 
     readonly closeIdle: (input: {
       readonly threadId: string;
@@ -5166,7 +5172,25 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
     return Option.isSome(yield* Effect.findFirst(running, isActive));
   });
 
+  // fork
+  const move = forkMakeTerminalMove({
+    withThreadLock,
+    readSessions: Effect.map(readManagerState, (state) => state.sessions),
+    modifyManagerState,
+    toSessionKey,
+    closedSessionKeys,
+    historyOf: (session) => session.history,
+    flushPersist,
+    persistHistory,
+    deleteHistory,
+    unregisterTerminal,
+    publishEvent,
+    snapshot,
+    advanceEventSequence,
+  });
+
   return TerminalManager.of({
+    move, // fork
     open,
     getShell,
     attachStream,
