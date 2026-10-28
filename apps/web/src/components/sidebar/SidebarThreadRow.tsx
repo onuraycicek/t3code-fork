@@ -2214,6 +2214,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               onOpenChange={setSnoozeMenuOpen}
               onSnooze={handleSnoozePreset}
               timestampFormat={props.timestampFormat}
+              environmentId={thread.environmentId}
             />
           ) : null
         }
