@@ -1996,10 +1996,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           ref: rowRef,
           role: "treeitem",
           tabIndex: -1,
-          ...{
-            "data-sidebar-row": threadKey,
-            "data-sidebar-parent": props.navigationParent,
-          },
+          "data-sidebar-row": threadKey,
+          "data-sidebar-parent": props.navigationParent,
           "aria-label": accessibility.label,
           "aria-current": accessibility.current,
           "aria-busy": isRegeneratingTitle || undefined,
