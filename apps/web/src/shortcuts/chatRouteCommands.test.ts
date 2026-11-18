@@ -9,7 +9,7 @@ import * as storage from "../hooks/useLocalStorage";
 import * as threadActions from "../lib/chatThreadActions";
 import * as entities from "../state/entities";
 import * as projectsState from "../state/projects";
-import { useUiStateStore } from "../uiStateStore";
+import { useWindowProjectScopeStore } from "../windowProjectScope";
 import { Atom } from "effect/reactivity";
 import type { Project } from "../types";
 import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
@@ -99,8 +99,8 @@ describe("new thread commands", () => {
       primaryEnvironmentId: null,
       resolveEnvironmentLabel: () => null,
     })[0]!.projectKey;
-    useUiStateStore.setState({ sidebarProjectScopeKeys: [idleKey] });
-    stack.defer(() => useUiStateStore.setState({ sidebarProjectScopeKeys: [] }));
+    useWindowProjectScopeStore.setState({ projectScopeKeys: [idleKey] });
+    stack.defer(() => useWindowProjectScopeStore.setState({ projectScopeKeys: [] }));
 
     register.mock.calls[0]![0]["chat.new"]!({
       preventDefault: vi.fn(),
