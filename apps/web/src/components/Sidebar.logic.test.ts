@@ -26,6 +26,7 @@ import {
   planSidebarThreadDrop,
   resolveSidebarReorderableThreadKeys,
   sortPinnedThreadsForSidebar,
+  resolveIndexLandingProject,
   shouldNavigateAfterThreadPark,
   type SidebarListItem,
   type SidebarListMarker,
@@ -43,7 +44,12 @@ import {
 } from "@t3tools/client-runtime/state/thread-sort";
 import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
 
-import { DEFAULT_INTERACTION_MODE, DEFAULT_RUNTIME_MODE, type Thread } from "../types";
+import {
+  DEFAULT_INTERACTION_MODE,
+  DEFAULT_RUNTIME_MODE,
+  type Project,
+  type Thread,
+} from "../types";
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../test-fixtures";
 import { resolveSidebarRouteReveal } from "./sidebar/routeReveal";
 
@@ -245,6 +251,26 @@ describe("resolveThreadStatusPill", () => {
   });
 });
 
+function makeProject(overrides: Partial<Project> = {}): Project {
+  const { defaultModelSelection, ...rest } = overrides;
+  return {
+    id: ProjectId.make("project-1"),
+    environmentId: localEnvironmentId,
+    title: "Project",
+    workspaceRoot: "/tmp/project",
+    repositoryIdentity: null,
+    defaultModelSelection: {
+      instanceId: ProviderInstanceId.make("codex"),
+      model: "gpt-5.4",
+      ...defaultModelSelection,
+    },
+    createdAt: "2026-03-09T10:00:00.000Z",
+    updatedAt: "2026-03-09T10:00:00.000Z",
+    scripts: [],
+    ...rest,
+  };
+}
+
 function makeThread(overrides: ThreadFixtureOverrides = {}): Thread {
   return makeThreadFixture({
     id: ThreadId.make("thread-1"),
@@ -351,6 +377,54 @@ describe("getFallbackThreadIdAfterDelete", () => {
     });
 
     expect(fallbackThreadId).toBe(ThreadId.make("thread-visible"));
+  });
+});
+
+describe("resolveIndexLandingProject", () => {
+  const projectA = makeProject({ id: ProjectId.make("project-a"), title: "A" });
+  const projectB = makeProject({ id: ProjectId.make("project-b"), title: "B" });
+  const threads = [
+    makeThread({
+      projectId: projectA.id,
+      updatedAt: "2026-03-09T10:10:00.000Z",
+    }),
+    makeThread({
+      id: ThreadId.make("thread-b"),
+      projectId: projectB.id,
+      updatedAt: "2026-03-09T10:02:00.000Z",
+    }),
+  ];
+  const landing = (input: {
+    scopeKeys: string[];
+    scopedProjectKeys: Set<string> | null;
+    scopeReady: boolean;
+  }) => resolveIndexLandingProject({ projects: [projectA, projectB], threads, ...input })?.title;
+
+  it("opens the most recent project in this window's scope", () => {
+    expect(
+      landing({
+        scopeKeys: ["logical-b"],
+        scopedProjectKeys: new Set([`${localEnvironmentId}:${projectB.id}`]),
+        scopeReady: true,
+      }),
+    ).toBe("B");
+    expect(
+      landing({
+        scopeKeys: ["logical-b"],
+        scopedProjectKeys: new Set([`${localEnvironmentId}:${projectB.id}`]),
+        scopeReady: false,
+      }),
+    ).toBe("B");
+  });
+
+  it("waits for a scope to resolve, then falls back to every project", () => {
+    expect(landing({ scopeKeys: ["logical-b"], scopedProjectKeys: null, scopeReady: false })).toBe(
+      undefined,
+    );
+    expect(landing({ scopeKeys: ["logical-b"], scopedProjectKeys: null, scopeReady: true })).toBe(
+      "A",
+    );
+    expect(landing({ scopeKeys: [], scopedProjectKeys: null, scopeReady: false })).toBe("A");
   });
 });
 
