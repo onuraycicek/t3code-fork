@@ -2,22 +2,28 @@ import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { deadlineAfter } from "@t3tools/client-runtime/clock";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
+import { useAtomValue } from "@effect/atom-react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { isElectron } from "../env";
 import { NoProjectsHero } from "../components/NoProjectsHero";
+import { resolveIndexLandingProject } from "../components/Sidebar.logic";
 import { Button } from "../components/ui/button";
 import { HostedEmptyState } from "../components/HostedEmptyState";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/ui/empty";
 import { SidebarInset } from "../components/ui/sidebar";
 import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
-import { pickHomeProject } from "../homeDraft";
 import { useDeadlinePassed } from "../hooks/useDeadline";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
+import { useClientSettings } from "../hooks/useSettings";
+import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
+import { resolveSidebarProjectScope } from "../sidebarProjectGrouping";
 import {
   readProject,
+  useAllEnvironmentProjectSnapshotsReady,
   useAllEnvironmentShellsBootstrapped,
   useProjects,
   useVisibleThreadShells,
@@ -27,7 +33,9 @@ import {
   useEnvironments,
   usePrimaryEnvironment,
 } from "../state/environments";
+import { environmentProjects } from "../state/projects";
 import { expectsPrimaryEnvironment, useEnvironmentShellHasSnapshot } from "../state/shell";
+import { useWindowProjectScopeStore } from "../windowProjectScope";
 
 const PRIMARY_STARTUP_TIMEOUT_MS = 5_000;
 
@@ -69,13 +77,31 @@ function IndexDraftLanding() {
     expectsPrimaryEnvironment();
   const timedOut = useDeadlinePassed(waitingForPrimary ? deadline : null);
 
-  const homeProject = pickHomeProject({
+  const projectGroups = useSidebarProjectGroups();
+  const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
+  const scopeKeys = useWindowProjectScopeStore((store) => store.projectScopeKeys);
+  const projectSnapshotsReady = useAllEnvironmentProjectSnapshotsReady();
+  const projectConfigsReady = useAtomValue(environmentProjects.projectConfigsReadyAtom);
+  const scopeReady = projectSnapshotsReady && projectConfigsReady;
+
+  const landingProject = resolveIndexLandingProject({
     projects,
     threads,
-    connectedEnvironmentIds: connected,
-    primary,
+    scopeKeys,
+    scopedProjectKeys: resolveSidebarProjectScope({
+      groups: projectGroups,
+      keys: scopeKeys,
+      settings: projectGroupingSettings,
+      canClearMissingScope: scopeReady,
+    }).scopedProjectKeys,
+    scopeReady,
+    // Keep the primary's cached projects usable while it connects. If every
+    // machine is offline, preserve the existing recency order.
+    isAvailable: (project) =>
+      connected.includes(project.environmentId) ||
+      (starting && project.environmentId === primary?.environmentId),
   });
-  const mostRecentProject = waitingForPrimary && !timedOut ? null : homeProject;
+  const mostRecentProject = waitingForPrimary && !timedOut ? null : landingProject;
   const attempt = startState.retryRequest;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts a draft thread in the most recent project and navigates to it while still on the index
@@ -112,8 +138,8 @@ function IndexDraftLanding() {
       />
     ) : null;
   }
-  // A pending environment cannot prove the workspace is empty.
-  return bootstrapped ? <NoProjectsHero /> : null;
+  // A pending environment or an unresolved scope cannot prove the workspace is empty.
+  return bootstrapped && (scopeKeys.length === 0 || scopeReady) ? <NoProjectsHero /> : null;
 }
 
 function DraftStartError({ onRetry }: { readonly onRetry: () => void }) {
