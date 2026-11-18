@@ -129,7 +129,7 @@ export const make = Effect.gen(function* () {
     if (tray === null) return;
     yield* Ref.set(state.closeToTray, false);
     yield* destroyTray;
-    const mainWindow = yield* electronWindow.currentMainOrFirst;
+    const mainWindow = yield* electronWindow.primary;
     if (
       Option.isSome(mainWindow) &&
       !mainWindow.value.isDestroyed() &&
