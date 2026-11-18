@@ -1,12 +1,12 @@
 import { Debouncer } from "@tanstack/react-pacer";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { PullRequestMergeMethod } from "@t3tools/contracts/pullRequest";
+import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
 import { normalizeProjectPathForComparison } from "@t3tools/client-runtime/state/projects";
 
 export const PERSISTED_STATE_KEY = "t3code:ui-state:v1";
-const TAB_PROJECT_SCOPE_KEY = "t3code:sidebar-project-scope:v1";
 const isEnvironmentId = Schema.is(EnvironmentId);
 const LEGACY_PERSISTED_STATE_KEYS = [
   "t3code:renderer-state:v8",
@@ -29,6 +29,7 @@ export interface PersistedUiState {
   expandedProjectCwds?: string[];
   projectOrderCwds?: string[];
   defaultAdvertisedEndpointKey?: string | null;
+  /** Older clients kept the sidebar scope here; read once to migrate it to the window scope. */
   sidebarProjectScopeKey?: string | null;
   sidebarProjectScopeKeys?: string[];
   sidebarExcludedEnvironmentIds?: string[];
@@ -38,7 +39,6 @@ export interface PersistedUiState {
 export interface UiProjectState {
   projectExpandedById: Record<string, boolean>;
   projectOrder: string[];
-  sidebarProjectScopeKeys: string[];
   sidebarExcludedEnvironmentIds: EnvironmentId[];
 }
 
@@ -60,7 +60,6 @@ export interface UiState
 const initialState: UiState = {
   projectExpandedById: {},
   projectOrder: [],
-  sidebarProjectScopeKeys: [],
   sidebarExcludedEnvironmentIds: [],
   threadLastVisitedAtById: {},
   defaultAdvertisedEndpointKey: null,
@@ -150,9 +149,6 @@ export function parsePersistedState(parsed: PersistedUiState): UiState {
     sidebarExcludedEnvironmentIds: sanitizeStringArray(parsed.sidebarExcludedEnvironmentIds).filter(
       isEnvironmentId,
     ),
-    sidebarProjectScopeKeys: sanitizeStringArray(
-      parsed.sidebarProjectScopeKeys ?? [parsed.sidebarProjectScopeKey],
-    ),
     pullRequestMergeMethod: isPullRequestMergeMethod(parsed.pullRequestMergeMethod)
       ? parsed.pullRequestMergeMethod
       : initialState.pullRequestMergeMethod,
@@ -189,26 +185,6 @@ function readPersistedState(): UiState | null {
   }
 }
 
-function writeTabProjectScope(projectKeys: readonly string[]): void {
-  try {
-    window.sessionStorage.setItem(TAB_PROJECT_SCOPE_KEY, JSON.stringify(projectKeys));
-  } catch {}
-}
-
-// Each tab keeps its own project filter across reloads. The shared copy seeds
-// new tabs and app launches, where sessionStorage starts empty.
-function readInitialState(): UiState {
-  const shared = readPersistedState() ?? initialState;
-  try {
-    const raw = window.sessionStorage.getItem(TAB_PROJECT_SCOPE_KEY);
-    if (raw !== null) {
-      return { ...shared, sidebarProjectScopeKeys: sanitizeStringArray(JSON.parse(raw)) };
-    }
-  } catch {}
-  writeTabProjectScope(shared.sidebarProjectScopeKeys);
-  return shared;
-}
-
 export function persistState(state: UiState): boolean {
   if (typeof window === "undefined") {
     return false;
@@ -221,13 +197,7 @@ export function persistState(state: UiState): boolean {
         projectOrder: state.projectOrder,
         threadLastVisitedAtById: state.threadLastVisitedAtById,
         defaultAdvertisedEndpointKey: state.defaultAdvertisedEndpointKey,
-        sidebarProjectScopeKeys: state.sidebarProjectScopeKeys,
         sidebarExcludedEnvironmentIds: state.sidebarExcludedEnvironmentIds,
-        // Older clients read only this field.
-        sidebarProjectScopeKey:
-          state.sidebarProjectScopeKeys.length === 1
-            ? (state.sidebarProjectScopeKeys[0] ?? null)
-            : null,
         pullRequestMergeMethod: state.pullRequestMergeMethod,
       } satisfies PersistedUiState),
     );
@@ -297,20 +267,6 @@ function setDefaultAdvertisedEndpointKey(state: UiState, key: string | null): Ui
   return {
     ...state,
     defaultAdvertisedEndpointKey: nextKey,
-  };
-}
-
-function setSidebarProjectScopeKeys(state: UiState, projectKeys: readonly string[]): UiState {
-  const nextKeys = sanitizeStringArray(projectKeys);
-  if (
-    nextKeys.length === state.sidebarProjectScopeKeys.length &&
-    nextKeys.every((key, index) => key === state.sidebarProjectScopeKeys[index])
-  ) {
-    return state;
-  }
-  return {
-    ...state,
-    sidebarProjectScopeKeys: nextKeys,
   };
 }
 
@@ -391,7 +347,6 @@ interface UiStateStore extends UiState {
   markThreadVisited: (threadId: string, visitedAt: string) => void;
   markThreadUnread: (threadId: string, latestTurnCompletedAt: string | null | undefined) => void;
   setDefaultAdvertisedEndpointKey: (key: string | null) => void;
-  setSidebarProjectScopeKeys: (projectKeys: readonly string[]) => void;
   setPullRequestMergeMethod: (method: PullRequestMergeMethod) => void;
   setProjectExpanded: (projectIds: string | readonly string[], expanded: boolean) => void;
   reorderProjects: (groups: readonly ProjectOrderGroup[], from: number, to: number) => void;
@@ -402,27 +357,30 @@ interface UiStateStore extends UiState {
 const pendingVisits = new Map<string, "visit" | "unread">();
 let pendingPreferences: Partial<UiState> = {};
 
+function withPendingChanges(latest: UiState, state: UiState): UiState {
+  const threadLastVisitedAtById = { ...latest.threadLastVisitedAtById };
+  for (const [threadId, action] of pendingVisits) {
+    const visitedAt = state.threadLastVisitedAtById[threadId]!;
+    if (action === "unread" || advancesVisit(threadLastVisitedAtById[threadId], visitedAt)) {
+      threadLastVisitedAtById[threadId] = visitedAt;
+    }
+  }
+  return {
+    ...latest,
+    ...pendingPreferences,
+    threadLastVisitedAtById,
+    projectExpandedById: {
+      ...latest.projectExpandedById,
+      ...pendingPreferences.projectExpandedById,
+    },
+  };
+}
+
 const debouncedPersistState = new Debouncer(
   (state: UiState) => {
     const latest = readPersistedState();
     if (!latest) return;
-    const threadLastVisitedAtById = { ...latest.threadLastVisitedAtById };
-    for (const [threadId, action] of pendingVisits) {
-      const visitedAt = state.threadLastVisitedAtById[threadId]!;
-      if (action === "unread" || advancesVisit(threadLastVisitedAtById[threadId], visitedAt)) {
-        threadLastVisitedAtById[threadId] = visitedAt;
-      }
-    }
-    const merged = {
-      ...latest,
-      ...pendingPreferences,
-      threadLastVisitedAtById,
-      projectExpandedById: {
-        ...latest.projectExpandedById,
-        ...pendingPreferences.projectExpandedById,
-      },
-    };
-    if (persistState(merged)) {
+    if (persistState(withPendingChanges(latest, state))) {
       pendingPreferences = {};
       pendingVisits.clear();
     }
@@ -431,7 +389,7 @@ const debouncedPersistState = new Debouncer(
 );
 
 export const useUiStateStore = create<UiStateStore>((set) => ({
-  ...readInitialState(),
+  ...(readPersistedState() ?? initialState),
   markThreadVisited: (threadId, visitedAt) =>
     set((state) => {
       const next = markThreadVisited(state, threadId, visitedAt);
@@ -446,15 +404,40 @@ export const useUiStateStore = create<UiStateStore>((set) => ({
     }),
   setDefaultAdvertisedEndpointKey: (key) =>
     set((state) => setDefaultAdvertisedEndpointKey(state, key)),
-  setSidebarProjectScopeKeys: (projectKeys) =>
-    set((state) => setSidebarProjectScopeKeys(state, projectKeys)),
   setPullRequestMergeMethod: (method) => set((state) => setPullRequestMergeMethod(state, method)),
   setProjectExpanded: (projectIds, expanded) =>
     set((state) => setProjectExpanded(state, projectIds, expanded)),
   reorderProjects: (groups, from, to) => set((state) => reorderProjects(state, groups, from, to)),
 }));
 
+let applyingExternal = false;
+
+/**
+ * Takes the latest stored state, keeping this window's unwritten changes on top. It reads storage
+ * rather than the event's value, since a queued event can predate this window's own later write.
+ */
+export function adoptUiStateFromOtherWindow(): void {
+  const incoming = readPersistedState();
+  if (!incoming) return;
+  const current = useUiStateStore.getState();
+  const next = withPendingChanges(incoming, current);
+  // Unchanged fields keep their identity, so readers of them do not re-render for every write.
+  const changes = Object.fromEntries(
+    Object.entries(next).filter(
+      ([key, value]) => !Equal.equals(value, current[key as keyof UiState]),
+    ),
+  ) as Partial<UiState>;
+  if (Object.keys(changes).length === 0) return;
+  applyingExternal = true;
+  try {
+    useUiStateStore.setState(changes);
+  } finally {
+    applyingExternal = false;
+  }
+}
+
 useUiStateStore.subscribe((state, previous) => {
+  if (applyingExternal) return;
   if (state.projectExpandedById !== previous.projectExpandedById) {
     const changes: Record<string, boolean> = (pendingPreferences.projectExpandedById ??= {});
     for (const [id, expanded] of Object.entries(state.projectExpandedById)) {
@@ -466,10 +449,6 @@ useUiStateStore.subscribe((state, previous) => {
   }
   if (state.sidebarExcludedEnvironmentIds !== previous.sidebarExcludedEnvironmentIds) {
     pendingPreferences.sidebarExcludedEnvironmentIds = state.sidebarExcludedEnvironmentIds;
-  }
-  if (state.sidebarProjectScopeKeys !== previous.sidebarProjectScopeKeys) {
-    pendingPreferences.sidebarProjectScopeKeys = state.sidebarProjectScopeKeys;
-    writeTabProjectScope(state.sidebarProjectScopeKeys);
   }
   if (state.defaultAdvertisedEndpointKey !== previous.defaultAdvertisedEndpointKey) {
     pendingPreferences.defaultAdvertisedEndpointKey = state.defaultAdvertisedEndpointKey;
@@ -483,5 +462,8 @@ useUiStateStore.subscribe((state, previous) => {
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
   window.addEventListener("beforeunload", () => {
     debouncedPersistState.flush();
+  });
+  window.addEventListener("storage", (event) => {
+    if (event.key === PERSISTED_STATE_KEY) adoptUiStateFromOtherWindow();
   });
 }
