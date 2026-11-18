@@ -25,6 +25,18 @@ For a missing workspace, restore it and choose **Check again**, **Choose folder*
 - Pin or drag threads to reorder them. On mobile use **Arrange threads**. **Settings → General → Working section** moves busy threads out of Active until they finish or need you. **Boring sidebar (group by project)** disables this and manual thread ordering.
 - Enable **Settings → Labs → Thread groups** on each machine. From the thread menu choose **Add to group**, **Move to group** or **Remove from group** (long-press → **More** on mobile). Use the group menu to start a thread, edit or ungroup. Reopen a settled member to find a fully settled group. Joining an entirely snoozed group can snooze the new member too.
 
+### Open a project in its own window
+
+Right-click a thread and choose **Open _project_ in New Window**, or right-click a project folder
+and choose **Open in New Window**. On desktop you can also use **File → New Window** or **Window →
+New Window**, which copies the current window's project filter. On the web, the new window opens
+as a browser tab.
+
+Every window shows the same threads and settings. Only the project filter is per window, so you
+can keep one window per project or set of projects. The filter you pick in your first window is
+the one T3 Code remembers for next time; filters in extra windows are not. When you quit the
+desktop app, only the main window comes back.
+
 ## Settle, snooze, and archive
 
 Use the thread menu. On web and desktop, `mod+z` undoes a change while the notice is visible.
