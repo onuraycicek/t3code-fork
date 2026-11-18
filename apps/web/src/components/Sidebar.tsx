@@ -137,6 +137,7 @@ import {
   type SidebarProjectSnapshot,
 } from "../sidebarProjectGrouping";
 import { resolveProjectExpanded, useUiStateStore } from "../uiStateStore";
+import { openProjectScopeWindow, useWindowProjectScopeStore } from "../windowProjectScope";
 import {
   getThreadKeysToDeselectAfterDelete,
   useThreadSelectionStore,
@@ -1169,8 +1170,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   );
   const environmentMachineById = useEnvironmentMachines();
   const projectGroupsRef = useRef(projectGroups);
-  const persistedProjectScopeKeys = useUiStateStore((store) => store.sidebarProjectScopeKeys);
-  const setPersistedProjectScopeKeys = useUiStateStore((store) => store.setSidebarProjectScopeKeys);
+  const windowProjectScopeKeys = useWindowProjectScopeStore((store) => store.projectScopeKeys);
+  const setWindowProjectScopeKeys = useWindowProjectScopeStore(
+    (store) => store.setProjectScopeKeys,
+  );
   const allProjectSnapshotsReady = useAllEnvironmentProjectSnapshotsReady();
   const allProjectConfigsReady = useAtomValue(environmentProjects.projectConfigsReadyAtom);
   // Hold dropped rows until server placement is confirmed; block another pickup from replacing the hold.
@@ -1258,7 +1261,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // The viewport outlives the scope and does not anchor, so a new list starts at the top.
   const setProjectScopeKeys = useStableCallback((keys: readonly string[]) => {
     clearSelection();
-    setPersistedProjectScopeKeys(keys);
+    setWindowProjectScopeKeys(keys);
     scrollSidebarToTop(sidebarContentRef.current);
   });
   // A scope whose project is gone reads as all projects once every snapshot has
@@ -1272,7 +1275,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       settings: projectGroupingSettings,
       canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
     });
-  const chosenProjectScope = resolveProjectScope(persistedProjectScopeKeys);
+  const chosenProjectScope = resolveProjectScope(windowProjectScopeKeys);
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
   const showThreadList = !isSearchingThreads && !showRecentSearches;
@@ -1341,7 +1344,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       ? null
       : revealProjectGroup === undefined
         ? []
-        : [...persistedProjectScopeKeys, revealProjectGroup.projectKey];
+        : [...windowProjectScopeKeys, revealProjectGroup.projectKey];
   const {
     projectScopeKeys,
     projectGroups: scopedProjectGroups,
@@ -1354,22 +1357,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const keys = filterSidebarProjectScopeKeysByEnvironment({
       groups: projectGroups,
       environmentIds: environments.map((environment) => environment.environmentId),
-      keys: persistedProjectScopeKeys,
+      keys: windowProjectScopeKeys,
       settings: projectGroupingSettings,
       excludedEnvironmentIds: next,
     });
     clearSelection();
     clearSearchHighlight();
     scrollSidebarToTop(sidebarContentRef.current);
-    useUiStateStore.setState({
-      sidebarExcludedEnvironmentIds: [...next],
-      sidebarProjectScopeKeys: [...keys],
-    });
+    useUiStateStore.setState({ sidebarExcludedEnvironmentIds: [...next] });
+    setWindowProjectScopeKeys(keys);
   });
   const toggleProjectScopeKey = useStableCallback((key: string) =>
     setProjectScopeKeys(
       projectScopeKeys.includes(key)
-        ? persistedProjectScopeKeys.filter(
+        ? windowProjectScopeKeys.filter(
             (candidate) =>
               resolveSidebarProjectScopeKey({
                 groups: projectGroups,
@@ -1377,7 +1378,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 settings: projectGroupingSettings,
               }) !== key,
           )
-        : [...persistedProjectScopeKeys, key],
+        : [...windowProjectScopeKeys, key],
     ),
   );
   // The widened scope outlives the reveal, so it is written back to the persisted
@@ -1388,8 +1389,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   useEffect(() => {
     if (widenedProjectScopeKeys === null) return;
     clearSelection();
-    setPersistedProjectScopeKeys(widenedProjectScopeKeys);
-  }, [clearSelection, widenedProjectScopeKeys, setPersistedProjectScopeKeys]);
+    setWindowProjectScopeKeys(widenedProjectScopeKeys);
+  }, [clearSelection, widenedProjectScopeKeys, setWindowProjectScopeKeys]);
   const revealActiveRow = useActiveRowReveal(routeReveal, routeRevealKey, routeKeyInPlace);
   const [departingThreadKey, setDepartingThreadKey] = useState<string | null>(null);
   if (departingThreadKey !== null && departingThreadKey !== routeThreadKey) {
@@ -1481,6 +1482,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           api.contextMenu.show(
             [
               { id: "new-thread", label: gt`New thread` },
+              // An archived project is not a filter choice, so it cannot scope a window.
+              ...(group.archived
+                ? []
+                : [
+                    {
+                      id: "open-in-new-window",
+                      label: gt`Open in New Window`,
+                      icon: "app-window",
+                    },
+                  ]),
               { id: "copy-path", label: gt`Copy path` },
               ...(canPinProject(group)
                 ? [
@@ -1499,6 +1510,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         switch (clicked.value) {
           case "new-thread":
             startThreadInProjectFolder(group);
+            return;
+          case "open-in-new-window":
+            openProjectScopeWindow([group.projectKey]);
             return;
           case "copy-path":
             copyPathToClipboard(group.workspaceRoot, { path: group.workspaceRoot });
