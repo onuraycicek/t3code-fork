@@ -56,6 +56,7 @@ import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { useUiStateStore } from "../uiStateStore";
+import { useWindowProjectScopeStore } from "../windowProjectScope";
 import type { Project } from "../types";
 import Sidebar from "./Sidebar";
 import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
@@ -172,7 +173,8 @@ it("hides and restores an environment's threads and drafts from the project pick
   const drafts = useComposerDraftStore.getState();
   stack.defer(() => useUiStateStore.setState(ui, true));
   stack.defer(() => useComposerDraftStore.setState(drafts, true));
-  useUiStateStore.setState({ sidebarProjectScopeKeys: [], sidebarExcludedEnvironmentIds: [] });
+  useUiStateStore.setState({ sidebarExcludedEnvironmentIds: [] });
+  useWindowProjectScopeStore.setState({ projectScopeKeys: [] });
   const local = project("web");
   const remote = { ...project("api"), environmentId: EnvironmentId.make("remote") };
   vi.mocked(useEnvironmentIdentities).mockReturnValue([
@@ -450,9 +452,9 @@ describe("sidebar render isolation", () => {
     stack.defer(() => __setClientSettingsForTests(previousSettings));
     __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarProjectSortOrder: "manual" });
 
-    const previousScopeKeys = useUiStateStore.getState().sidebarProjectScopeKeys;
-    useUiStateStore.getState().setSidebarProjectScopeKeys([]);
-    stack.defer(() => useUiStateStore.getState().setSidebarProjectScopeKeys(previousScopeKeys));
+    const previousScopeKeys = useWindowProjectScopeStore.getState().projectScopeKeys;
+    useWindowProjectScopeStore.getState().setProjectScopeKeys([]);
+    stack.defer(() => useWindowProjectScopeStore.getState().setProjectScopeKeys(previousScopeKeys));
 
     const projects = Array.from({ length: 120 }, (_, index) =>
       project(`project-${String(index).padStart(3, "0")}`),
@@ -575,7 +577,7 @@ describe("sidebar render isolation", () => {
     expect(rowRenders() - beforeSearch, "searching projects re-rendered thread rows").toBe(0);
     await userEvent.keyboard("{Enter}");
     await expect.element(searchInput).not.toBeInTheDocument();
-    expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual([
+    expect(useWindowProjectScopeStore.getState().projectScopeKeys).toEqual([
       "local:/projects/project-095",
     ]);
 
@@ -593,7 +595,7 @@ describe("sidebar render isolation", () => {
 
     await userEvent.keyboard("{ArrowDown}{Shift>}{Enter}{/Shift}");
     await vi.waitFor(() =>
-      expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual([
+      expect(useWindowProjectScopeStore.getState().projectScopeKeys).toEqual([
         "local:/projects/project-095",
         "local:/projects/project-096",
       ]),

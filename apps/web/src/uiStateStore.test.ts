@@ -2,6 +2,7 @@ import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  adoptUiStateFromOtherWindow,
   markThreadUnread,
   markThreadVisited,
   parsePersistedState,
@@ -10,13 +11,13 @@ import {
   persistState,
   reorderProjects,
   type UiState,
+  useUiStateStore,
 } from "./uiStateStore";
 
 function makeUiState(overrides: Partial<UiState> = {}): UiState {
   return {
     projectExpandedById: {},
     projectOrder: [],
-    sidebarProjectScopeKeys: [],
     sidebarExcludedEnvironmentIds: [],
     threadLastVisitedAtById: {},
     defaultAdvertisedEndpointKey: null,
@@ -90,7 +91,6 @@ describe("parsePersistedState", () => {
         "environment:thread-1": "2026-02-25T12:35:00.000Z",
       },
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
-      sidebarProjectScopeKeys: [],
       sidebarExcludedEnvironmentIds: ["studio", "offline-host"],
       pullRequestMergeMethod: "merge",
     });
@@ -127,6 +127,7 @@ describe("uiStateStore persistence", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -191,13 +192,61 @@ describe("uiStateStore persistence", () => {
         "environment:thread-1": "2026-02-25T12:35:00.000Z",
       },
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
-      sidebarProjectScopeKeys: [],
-      sidebarProjectScopeKey: null,
       sidebarExcludedEnvironmentIds: ["studio"],
       pullRequestMergeMethod: "merge",
     });
     expect(parsePersistedState(persisted)).toEqual({
       ...state,
     });
+  });
+
+  it("keeps a pending change when another window writes during the debounce", () => {
+    vi.useFakeTimers();
+    useUiStateStore.getState().setProjectExpanded("mine", false);
+    const otherWindow = JSON.stringify({
+      ...makeUiState(),
+      threadLastVisitedAtById: { "environment:thread-2": "2026-02-25T12:35:00.000Z" },
+    });
+    localStorageStub.setItem(PERSISTED_STATE_KEY, otherWindow);
+    adoptUiStateFromOtherWindow();
+
+    expect(useUiStateStore.getState().projectExpandedById.mine).toBe(false);
+    vi.advanceTimersByTime(500);
+
+    const persisted = parsePersistedState(
+      JSON.parse(localStorageStub.getItem(PERSISTED_STATE_KEY) ?? "{}") as PersistedUiState,
+    );
+    expect(persisted.projectExpandedById.mine).toBe(false);
+    expect(persisted.threadLastVisitedAtById["environment:thread-2"]).toBe(
+      "2026-02-25T12:35:00.000Z",
+    );
+  });
+
+  it("keeps its own saved change when another window's earlier write arrives late", () => {
+    vi.useFakeTimers();
+    localStorageStub.setItem(
+      PERSISTED_STATE_KEY,
+      JSON.stringify({ ...makeUiState(), projectOrder: ["physical-d"] }),
+    );
+    useUiStateStore.getState().setProjectExpanded("saved-before-event", false);
+    vi.advanceTimersByTime(500);
+
+    adoptUiStateFromOtherWindow();
+
+    expect(useUiStateStore.getState().projectExpandedById["saved-before-event"]).toBe(false);
+    expect(useUiStateStore.getState().projectOrder).toEqual(["physical-d"]);
+  });
+
+  it("schedules no write when it adopts another window's write", () => {
+    vi.useFakeTimers();
+    const otherWindow = JSON.stringify({ ...makeUiState(), projectOrder: ["physical-c"] });
+    localStorageStub.setItem(PERSISTED_STATE_KEY, otherWindow);
+    const setItem = vi.spyOn(localStorageStub, "setItem");
+
+    adoptUiStateFromOtherWindow();
+    vi.advanceTimersByTime(500);
+
+    expect(useUiStateStore.getState().projectOrder).toEqual(["physical-c"]);
+    expect(setItem).not.toHaveBeenCalled();
   });
 });
