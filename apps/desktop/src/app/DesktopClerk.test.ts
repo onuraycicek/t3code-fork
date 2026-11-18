@@ -205,7 +205,7 @@ describe("DesktopClerk", () => {
           }),
       } as unknown as ElectronApp.ElectronApp["Service"];
       const electronWindow = {
-        currentMainOrFirst: Effect.succeedSome(window),
+        currentAppWindow: Effect.succeedSome(window),
         reveal: (value: unknown) => Effect.sync(() => revealed.resolve(value)),
       } as unknown as ElectronWindow.ElectronWindow["Service"];
 
@@ -244,7 +244,7 @@ describe("DesktopClerk", () => {
       relaunch: (options: unknown) => Effect.sync(() => relaunches.push(options)),
     } as unknown as ElectronApp.ElectronApp["Service"];
     const electronWindow = {
-      currentMainOrFirst: Effect.succeedSome({ id: 1 }),
+      currentAppWindow: Effect.succeedSome({ id: 1 }),
       reveal: () =>
         Effect.sync(() => {
           reveal();
@@ -390,7 +390,7 @@ describe("DesktopClerk", () => {
       showErrorBox: () => Effect.sync(() => errorShown.resolve()),
     } as unknown as ElectronDialog.ElectronDialog["Service"];
     const electronWindow = {
-      currentMainOrFirst: Effect.succeedSome(mainWindow),
+      currentAppWindow: Effect.succeedSome(mainWindow),
       reveal: () => Effect.void,
     } as unknown as ElectronWindow.ElectronWindow["Service"];
     const nightly = {
@@ -476,7 +476,7 @@ it.effect(
         }),
     } as unknown as ElectronApp.ElectronApp["Service"];
     const electronWindow = {
-      currentMainOrFirst: Effect.succeedSome(window),
+      currentAppWindow: Effect.succeedSome(window),
       reveal: () => Effect.sync(() => revealed.resolve()),
     } as unknown as ElectronWindow.ElectronWindow["Service"];
     return Effect.gen(function* () {
