@@ -65,7 +65,7 @@ import {
   buildSidebarProjectSnapshots,
   resolveSidebarProjectScope,
 } from "../sidebarProjectGrouping";
-import { useUiStateStore } from "../uiStateStore";
+import { useWindowProjectScopeStore } from "../windowProjectScope";
 import { environmentProjects } from "../state/projects";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
 
@@ -766,7 +766,7 @@ export function startThreadNotifications(
   };
 
   const syncSidebarScope = () => {
-    const { sidebarExcludedEnvironmentIds, sidebarProjectScopeKeys } = useUiStateStore.getState();
+    const { sidebarExcludedEnvironmentIds } = useUiStateStore.getState();
     excludedEnvironmentIds = new Set(sidebarExcludedEnvironmentIds);
     const settings = selectProjectGroupingSettings(getClientSettings());
     const groups = buildSidebarProjectSnapshots(
@@ -782,19 +782,19 @@ export function startThreadNotifications(
     );
     const scope = resolveSidebarProjectScope({
       groups,
-      keys: sidebarProjectScopeKeys,
+      keys: useWindowProjectScopeStore.getState().projectScopeKeys,
       settings,
     });
     scopedProjectKeys = scope.scopedProjectKeys;
     closeHiddenPending();
   };
   const unsubscribeSidebarScope = useUiStateStore.subscribe((state, previous) => {
-    if (
-      state.sidebarProjectScopeKeys !== previous.sidebarProjectScopeKeys ||
-      state.sidebarExcludedEnvironmentIds !== previous.sidebarExcludedEnvironmentIds
-    ) {
+    if (state.sidebarExcludedEnvironmentIds !== previous.sidebarExcludedEnvironmentIds) {
       syncSidebarScope();
     }
+  });
+  const unsubscribeProjectScope = useWindowProjectScopeStore.subscribe((state, previous) => {
+    if (state.projectScopeKeys !== previous.projectScopeKeys) syncSidebarScope();
   });
   const unsubscribeProjects = [
     registry.subscribe(environmentProjects.projectsAtom, syncSidebarScope),
