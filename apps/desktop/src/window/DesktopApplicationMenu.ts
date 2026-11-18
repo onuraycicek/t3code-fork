@@ -63,6 +63,20 @@ const dispatchMenuAction = Effect.fn("desktop.menu.dispatchMenuAction")(function
   });
 });
 
+// The renderer opens the window so it can pass on its own project scope.
+const openNewWindow = Effect.fn("desktop.menu.openNewWindow")(function* (): Effect.fn.Return<
+  void,
+  DesktopWindow.DesktopWindowError,
+  DesktopWindow.DesktopWindow | ElectronWindow.ElectronWindow
+> {
+  const desktopWindow = yield* DesktopWindow.DesktopWindow;
+  if (Option.isNone(yield* (yield* ElectronWindow.ElectronWindow).currentAppWindow)) {
+    yield* desktopWindow.createMainIfBackendReady;
+    return;
+  }
+  yield* desktopWindow.dispatchMenuAction("new-window");
+});
+
 const zoomMainWindow = Effect.fn("desktop.menu.zoomMainWindow")(function* (
   direction: DesktopWindow.MainWindowZoomDirection,
 ): Effect.fn.Return<void, never, DesktopWindow.DesktopWindow> {
@@ -220,6 +234,12 @@ export const make = Effect.gen(function* () {
     const settingsClick = () => {
       runMenuEffect("open-settings", dispatchMenuAction("open-settings"));
     };
+    const newWindowItem: Electron.MenuItemConstructorOptions = {
+      label: m(msg({ context: "menu item that opens another app window" })`New Window`),
+      click: () => {
+        runMenuEffect("new-window", openNewWindow());
+      },
+    };
     const pasteAsTextClick = (
       _item: Electron.MenuItem,
       _window: Electron.BaseWindow | undefined,
@@ -280,6 +300,8 @@ export const make = Effect.gen(function* () {
           ...(environment.platform === "darwin"
             ? []
             : [
+                newWindowItem,
+                { type: "separator" as const },
                 {
                   label: m(msg("Settings...")),
                   accelerator: "CmdOrCtrl+,",
@@ -298,6 +320,7 @@ export const make = Effect.gen(function* () {
                 ?.closeDevTools();
             },
           },
+          ...(environment.platform === "darwin" ? [newWindowItem] : []),
           // Cmd/Ctrl+W belongs to the renderer's tab close; it must never close the window.
           environment.platform === "darwin"
             ? { label: m(msg("Close Window")), click: (_item, window) => window?.close() }
@@ -426,6 +449,8 @@ export const make = Effect.gen(function* () {
         role: "windowMenu",
         label: m(msg({ context: "menu bar title" })`Window`),
         submenu: [
+          newWindowItem,
+          { type: "separator" },
           { role: "minimize", label: m(msg({ context: "Window menu item" })`Minimize`) },
           {
             role: "zoom",

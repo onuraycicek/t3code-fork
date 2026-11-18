@@ -523,6 +523,38 @@ const makeChangeSignal = () => {
 };
 type ChangeSignal = ReturnType<typeof makeChangeSignal>;
 
+const makeTestAppWindow = (id: number) => {
+  let closed: (() => void) | undefined;
+  let destroyed = false;
+  let ownershipSent = Promise.withResolvers<void>();
+  const throttling = vi.fn();
+  const window = {
+    isDestroyed: () => destroyed,
+    once: (event: string, listener: () => void) => {
+      if (event === "closed") closed = listener;
+    },
+    webContents: {
+      id,
+      setBackgroundThrottling: throttling,
+      send: () => ownershipSent.resolve(),
+    },
+  } as unknown as Electron.BrowserWindow;
+  return {
+    window,
+    throttling,
+    close: () => {
+      destroyed = true;
+      closed?.();
+    },
+    // Window-close cleanup ends by telling the remaining windows who owns what.
+    awaitOwnershipChange: () => {
+      ownershipSent = Promise.withResolvers<void>();
+      const sent = ownershipSent.promise;
+      return Effect.promise(() => sent);
+    },
+  };
+};
+
 const makeTestPictureInPictureWindow = (loadURL: () => Promise<void> = async () => undefined) => {
   const listeners = new Map<string, () => void>();
   const webContentsListeners = new Map<string, () => void>();
@@ -1400,11 +1432,14 @@ describe("PreviewManager", () => {
             .mockReturnValueOnce(first.promise)
             .mockReturnValueOnce(second.promise);
           const hostThrottling = vi.fn();
-          yield* manager.setMainWindow({
-            isDestroyed: () => false,
-            once: vi.fn(),
-            webContents: { setBackgroundThrottling: hostThrottling },
-          } as never);
+          yield* manager.registerAppWindow(
+            {
+              isDestroyed: () => false,
+              once: vi.fn(),
+              webContents: { id: 7, setBackgroundThrottling: hostThrottling },
+            } as never,
+            { primary: true },
+          );
           const one = yield* capture.pipe(Effect.forkChild({ startImmediately: true }));
           const two = yield* capture.pipe(Effect.forkChild({ startImmediately: true }));
           yield* TestClock.adjust(0);
@@ -1469,11 +1504,14 @@ describe("PreviewManager", () => {
         yield* manager.createTab("tab_capture_throttling_2");
         yield* manager.registerWebview("tab_capture_throttling_1", 41);
         yield* manager.registerWebview("tab_capture_throttling_2", 42);
-        yield* manager.setMainWindow({
-          isDestroyed: () => false,
-          once: vi.fn(),
-          webContents: { setBackgroundThrottling },
-        } as never);
+        yield* manager.registerAppWindow(
+          {
+            isDestroyed: () => false,
+            once: vi.fn(),
+            webContents: { id: 7, setBackgroundThrottling },
+          } as never,
+          { primary: true },
+        );
 
         yield* manager.startRecording("tab_capture_throttling_1");
         host.displayMediaHandler()?.({ frame: host.mainFrame }, () => {});
@@ -1490,6 +1528,166 @@ describe("PreviewManager", () => {
         yield* manager.stopRecording("tab_capture_throttling_2");
         expect(setBackgroundThrottling.mock.calls).toEqual([[false], [true]]);
         expect(secondWebContents.setBackgroundThrottling.mock.calls).toEqual([[false], [true]]);
+      }),
+    ),
+  );
+
+  effectIt.effect("releases a closed window's captures and refuses to restart them", () =>
+    withManager((manager) =>
+      Effect.gen(function* () {
+        const host = makeTestHostWebContents();
+        const capturePage = vi.fn(async () => ({
+          toJPEG: () => Buffer.from("recording-frame"),
+          getSize: () => ({ width: 1280, height: 720 }),
+        }));
+        const guest = makeTestPreviewWebContents(capturePage, 42, host);
+        fromId.mockReturnValue(guest);
+        const closing = makeTestAppWindow(7);
+        const remaining = makeTestAppWindow(8);
+        yield* manager.registerAppWindow(closing.window, { primary: true });
+        yield* manager.registerAppWindow(remaining.window, { primary: false });
+        yield* manager.createTab("tab_shutdown");
+        yield* manager.registerWebview("tab_shutdown", 42);
+        yield* manager.startRecording("tab_shutdown");
+        const pip = makeTestPictureInPictureWindow();
+        browserWindowConstructor.mockImplementation(function () {
+          return pip.pictureInPictureWindow;
+        });
+        yield* manager.openPictureInPicture("tab_shutdown");
+        const capturesBeforeClose = capturePage.mock.calls.length;
+
+        const cleanedUp = remaining.awaitOwnershipChange();
+        closing.close();
+        yield* cleanedUp;
+
+        const restart = yield* Effect.exit(manager.startRecording("tab_shutdown"));
+        expect(Exit.isFailure(restart)).toBe(true);
+        if (Exit.isFailure(restart)) {
+          expect(Option.getOrThrow(Cause.findErrorOption(restart.cause))).toMatchObject({
+            _tag: "PreviewMainWindowClosedError",
+            tabId: "tab_shutdown",
+          });
+        }
+        expect(capturePage).toHaveBeenCalledTimes(capturesBeforeClose);
+        expect(pip.pictureInPictureWindow.isDestroyed()).toBe(true);
+        expect(guest.setBackgroundThrottling.mock.calls).toEqual([[false], [true]]);
+        const grants: Array<{ video?: unknown }> = [];
+        host.displayMediaHandler()?.({ frame: host.mainFrame }, (value) => grants.push(value));
+        expect(grants).toEqual([{}]);
+      }),
+    ),
+  );
+
+  effectIt.effect("keeps the first window's captures when a later window closes", () =>
+    withManager((manager) =>
+      Effect.gen(function* () {
+        const capturePage = vi.fn(async () => ({
+          toJPEG: () => Buffer.from("recording-frame"),
+          getSize: () => ({ width: 1280, height: 720 }),
+        }));
+        const first = makeTestAppWindow(7);
+        const later = makeTestAppWindow(8);
+        const firstHost = makeTestHostWebContents();
+        const laterHost = { ...makeTestHostWebContents(), id: 8 };
+        const webContentsById = new Map([
+          [41, makeTestPreviewWebContents(capturePage, 41, firstHost)],
+          [42, makeTestPreviewWebContents(capturePage, 42, laterHost)],
+          [43, makeTestPreviewWebContents(capturePage, 43, { ...firstHost, id: 9 })],
+        ]);
+        fromId.mockImplementation((id) =>
+          id === undefined ? null : (webContentsById.get(id) ?? null),
+        );
+        yield* manager.registerAppWindow(first.window, { primary: true });
+        yield* manager.registerAppWindow(later.window, { primary: false });
+        yield* manager.createTab("tab_first");
+        yield* manager.createTab("tab_later");
+        yield* manager.createTab("tab_stranger");
+        yield* manager.registerWebview("tab_first", 41);
+        yield* manager.registerWebview("tab_later", 42);
+        const stranger = yield* Effect.exit(manager.registerWebview("tab_stranger", 43));
+        expect(Exit.isFailure(stranger)).toBe(true);
+        yield* manager.startRecording("tab_first");
+        const pip = makeTestPictureInPictureWindow();
+        browserWindowConstructor.mockImplementation(function () {
+          return pip.pictureInPictureWindow;
+        });
+        yield* manager.openPictureInPicture("tab_first");
+
+        const cleanedUp = first.awaitOwnershipChange();
+        later.close();
+        yield* cleanedUp;
+
+        expect(pip.pictureInPictureWindow.isDestroyed()).toBe(false);
+        const laterRecording = yield* Effect.exit(manager.startRecording("tab_later"));
+        expect(Exit.isFailure(laterRecording)).toBe(true);
+        expect(first.throttling.mock.calls).toEqual([[false]]);
+        yield* manager.closePictureInPicture("tab_first");
+        expect(first.throttling.mock.calls).toEqual([[false]]);
+        yield* manager.stopRecording("tab_first");
+        expect(first.throttling.mock.calls).toEqual([[false], [true]]);
+        expect(later.throttling).not.toHaveBeenCalled();
+      }),
+    ),
+  );
+
+  effectIt.effect.each([
+    {
+      name: "unclaimed sessions render in the primary window",
+      steps: [],
+      views: { 7: [true, [], []], 8: [false, [], []] },
+    },
+    {
+      name: "a claim moves a session to the claiming window",
+      steps: [["claim", 8, "s1"]],
+      views: { 7: [true, [], ["s1"]], 8: [false, ["s1"], []] },
+    },
+    {
+      name: "a later claim moves it again",
+      steps: [
+        ["claim", 8, "s1"],
+        ["claim", 7, "s1"],
+      ],
+      views: { 7: [true, ["s1"], []], 8: [false, [], ["s1"]] },
+    },
+    {
+      name: "closing the claiming window returns its sessions to the host",
+      steps: [
+        ["claim", 8, "s1"],
+        ["close", 8],
+      ],
+      views: { 7: [true, [], []], 8: [false, [], []] },
+    },
+    {
+      name: "closing the host hands unclaimed sessions to the next window",
+      steps: [
+        ["claim", 7, "s1"],
+        ["close", 7],
+      ],
+      views: { 7: [false, [], []], 8: [true, [], []] },
+    },
+  ] as const)("ownership: $name", ({ steps, views }) =>
+    withManager((manager) =>
+      Effect.gen(function* () {
+        const windows = { 7: makeTestAppWindow(7), 8: makeTestAppWindow(8) };
+        yield* manager.registerAppWindow(windows[7].window, { primary: true });
+        yield* manager.registerAppWindow(windows[8].window, { primary: false });
+        const versions = [(yield* manager.getOwnership(7)).version];
+        for (const step of steps) {
+          if (step[0] === "claim") yield* manager.claimSession(step[1], step[2]);
+          else windows[step[1]].close();
+          versions.push((yield* manager.getOwnership(7)).version);
+        }
+        for (const [id, [isHost, claimedHere, claimedElsewhere]] of Object.entries(views)) {
+          const view = yield* manager.getOwnership(Number(id));
+          expect({ ...view, version: undefined }).toEqual({
+            version: undefined,
+            isHost,
+            claimedHere,
+            claimedElsewhere,
+          });
+        }
+        expect(versions).toEqual([...versions].sort((a, b) => a - b));
+        expect(new Set(versions).size).toBe(versions.length);
       }),
     ),
   );
