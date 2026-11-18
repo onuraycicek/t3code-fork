@@ -558,7 +558,8 @@ export function buildThreadActionMenuItems(
         ]
       : []),
     ...(state.canOpenInSplit
-      ? [{ id: "open-in-split" as const, label: "Open in split", icon: "panel-right" }]
+      ? // oxlint-disable-next-line t3code/no-untranslated-copy -- fork copy, English-only
+        [{ id: "open-in-split" as const, label: "Open in split", icon: "panel-right" }]
       : []),
     ...(state.branch
       ? [
