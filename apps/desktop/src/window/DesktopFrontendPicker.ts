@@ -44,7 +44,6 @@ export const pickCustomFrontend = Effect.fn("desktop.menu.pickCustomFrontend")(f
         enablePreferredSizeMode: true,
       },
     },
-    { auxiliary: true },
   );
 
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
