@@ -99,7 +99,7 @@ vi.mock(import("../threadNotifications"), async (original) => ({
   setNotificationBadge: state.badge,
 }));
 
-import { useUiStateStore } from "../uiStateStore";
+import { useWindowProjectScopeStore } from "../windowProjectScope";
 import { startThreadNotifications } from "./ThreadNotificationCoordinator";
 
 let registry: AtomRegistry.AtomRegistry;
@@ -228,8 +228,8 @@ function setup() {
   state.mode = "notifications";
   state.inApp = false;
   state.settingsListeners.clear();
-  useUiStateStore.setState({ sidebarProjectScopeKeys: [] });
-  stack.defer(() => useUiStateStore.setState({ sidebarProjectScopeKeys: [] }));
+  useWindowProjectScopeStore.setState({ projectScopeKeys: [] });
+  stack.defer(() => useWindowProjectScopeStore.setState({ projectScopeKeys: [] }));
   registry.set(environmentIdsAtom, ["one", "two"]);
   state.shells.set("one", shell());
   state.shells.set("two", shell());
@@ -474,12 +474,12 @@ it("follows this tab's project filter without replaying suppressed alerts", asyn
     shell({ latestTurn: { turnId, state: "completed", completedAt } });
   const titles = () => TestNotification.sent.map(({ title }) => title);
 
-  useUiStateStore.setState({ sidebarProjectScopeKeys: ["one:/repo/other"] });
+  useWindowProjectScopeStore.setState({ projectScopeKeys: ["one:/repo/other"] });
   state.shells.set("one", completed("turn", "2026-09-13T07:00:01.000Z"));
   expect(titles()).toEqual([]);
   expect(state.sound).not.toHaveBeenCalled();
 
-  useUiStateStore.setState({ sidebarProjectScopeKeys: [] });
+  useWindowProjectScopeStore.setState({ projectScopeKeys: [] });
   expect(titles()).toEqual([]);
 
   state.shells.set(
@@ -489,14 +489,14 @@ it("follows this tab's project filter without replaying suppressed alerts", asyn
   state.shells.set("one", completed("next", "2026-09-13T07:00:05.000Z"));
   expect(titles()).toEqual(["Thread completed"]);
 
-  useUiStateStore.setState({ sidebarProjectScopeKeys: ["one:/repo/other"] });
+  useWindowProjectScopeStore.setState({ projectScopeKeys: ["one:/repo/other"] });
   expect(TestNotification.sent[0]!.close).toHaveBeenCalled();
   expect(state.badge).toHaveBeenLastCalledWith(0);
 });
 
 it("notifies like the sidebar when the filtered project has not loaded", async () => {
   await using app = setup();
-  useUiStateStore.setState({ sidebarProjectScopeKeys: ["offline:/repo/elsewhere"] });
+  useWindowProjectScopeStore.setState({ projectScopeKeys: ["offline:/repo/elsewhere"] });
   app.start();
   state.shells.set(
     "one",
