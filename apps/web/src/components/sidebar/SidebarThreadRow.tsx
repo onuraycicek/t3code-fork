@@ -2153,7 +2153,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         }}
         tooltipDisabled={snoozeMenuOpen || !!sortable?.isDragging}
         tooltip={detailsTooltip}
-        accessibleTitle={accessibleTitle}
         renameInput={isRenaming && canOperateThread ? title : null}
         title={thread.title}
         isActive={props.isActive}
