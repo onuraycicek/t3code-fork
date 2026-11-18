@@ -60,12 +60,18 @@ import {
   syncDocumentWindowControlsOverlayClass,
 } from "./lib/windowControlsOverlay";
 import { startProviderAuthDelivery } from "./providerAuthDelivery";
+import {
+  initWindowProjectScope,
+  openProjectScopeWindow,
+  useWindowProjectScopeStore,
+} from "./windowProjectScope";
 import { getRouter, type AppRouter } from "./router";
 import { useThreadPopoutStore } from "./threadPopoutStore";
 import { appAtomRegistry } from "./rpc/atomRegistry";
 import { environmentProjects } from "./state/projects";
 import { primaryRelayTracingAllowedAtom, primaryServerConfigAtom } from "./state/server";
 import { environmentShell } from "./state/shell";
+import { registerMenuAction } from "./shortcuts/dispatcher";
 import { startWorkspaceFocus } from "./lib/workspaceFocus";
 import { startI18n, whenLocaleReady } from "./i18n/runtime";
 import { guardDomAgainstPageTranslation } from "./lib/pageTranslationGuard";
@@ -283,6 +289,7 @@ function startThreadOverlayRetention(router: AppRouter): void {
 export function startAppServices(): AppRouter {
   // Ahead of the history: the provider auth code must leave the address before anything reads it.
   startProviderAuthDelivery();
+  initWindowProjectScope();
 
   // Electron loads the app from a file-backed shell, so hash history avoids path resolution issues.
   const router = getRouter(isElectron ? createHashHistory() : createBrowserHistory());
@@ -343,6 +350,12 @@ export function startAppServices(): AppRouter {
   startWorkspaceFocus(router);
   startThreadVisitedMigration(appAtomRegistry);
   startSshPasswordPromptQueue();
+
+  if (isElectron) {
+    registerMenuAction("new-window", () =>
+      openProjectScopeWindow(useWindowProjectScopeStore.getState().projectScopeKeys),
+    );
+  }
 
   return router;
 }

@@ -10,6 +10,7 @@ import * as threadActions from "../lib/chatThreadActions";
 import * as entities from "../state/entities";
 import * as projectsState from "../state/projects";
 import { useUiStateStore } from "../uiStateStore";
+import { useWindowProjectScopeStore } from "../windowProjectScope";
 import { Atom } from "effect/reactivity";
 import type { Project } from "../types";
 import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
@@ -101,7 +102,8 @@ describe("new thread commands", () => {
     })[0]!.projectKey;
     const previous = useUiStateStore.getState();
     stack.defer(() => useUiStateStore.setState(previous, true));
-    useUiStateStore.setState({ sidebarProjectScopeKeys: [idleKey] });
+    useWindowProjectScopeStore.setState({ projectScopeKeys: [idleKey] });
+    stack.defer(() => useWindowProjectScopeStore.setState({ projectScopeKeys: [] }));
 
     const start = () =>
       register.mock.calls[0]![0]["chat.new"]!({
@@ -115,10 +117,8 @@ describe("new thread commands", () => {
 
     const remote = { ...project("remote"), environmentId: EnvironmentId.make("studio") };
     _projects.mockReturnValue([project("idle"), remote]);
-    useUiStateStore.setState({
-      sidebarProjectScopeKeys: [],
-      sidebarExcludedEnvironmentIds: [EnvironmentId.make("local")],
-    });
+    useWindowProjectScopeStore.setState({ projectScopeKeys: [] });
+    useUiStateStore.setState({ sidebarExcludedEnvironmentIds: [EnvironmentId.make("local")] });
     start();
     expect(handleNewThread).toHaveBeenLastCalledWith({
       environmentId: "studio",
