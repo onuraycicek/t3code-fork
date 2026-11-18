@@ -63,7 +63,7 @@ export class DesktopIpcUntrustedSenderError extends Schema.TaggedError<DesktopIp
   { channel: Schema.String },
 ) {
   override get message(): string {
-    return `Rejected ${this.channel} from a sender that is not the app window.`;
+    return `Rejected ${this.channel} from a sender that is not an app window.`;
   }
 }
 
@@ -81,7 +81,7 @@ export interface DesktopIpcMethod<E, R> {
 export interface DesktopSyncIpcMethod<E, R> {
   readonly channel: string;
   readonly trace?: boolean;
-  readonly handler: () => Effect.Effect<unknown, E, R>;
+  readonly handler: (event?: DesktopIpcInvokeEvent) => Effect.Effect<unknown, E, R>;
 }
 
 export class DesktopIpc extends Context.Service<
@@ -159,7 +159,7 @@ export const make = (
                     yield* Effect.logWarning("Rejected sync IPC from an untrusted sender.");
                     return undefined;
                   }
-                  return yield* handler();
+                  return yield* handler(event);
                 }).pipe(
                   Effect.annotateLogs({ channel }),
                   trace
@@ -189,11 +189,9 @@ export const layer = (ipcMain: DesktopIpcMain) =>
       const electronWindow = yield* ElectronWindow.ElectronWindow;
       return make(ipcMain, (event) =>
         Effect.map(
-          electronWindow.main,
-          (main) =>
-            Option.isSome(main) &&
-            main.value.webContents.id === event.sender.id &&
-            main.value.webContents.mainFrame === event.senderFrame,
+          electronWindow.appWindowFor(event.sender),
+          (window) =>
+            Option.isSome(window) && window.value.webContents.mainFrame === event.senderFrame,
         ),
       );
     }),
@@ -291,7 +289,7 @@ export interface DesktopSyncIpcMethodRegistration<
     ResultDecodingServices,
     ResultEncodingServices
   >;
-  readonly handler: () => Effect.Effect<Result, E, R>;
+  readonly handler: (event?: DesktopIpcInvokeEvent) => Effect.Effect<Result, E, R>;
 }
 
 export const makeSyncIpcMethod = <
@@ -317,8 +315,8 @@ export const makeSyncIpcMethod = <
   return {
     channel: method.channel,
     trace,
-    handler: () => {
-      const encoded = Effect.flatMap(method.handler(), encode);
+    handler: (event) => {
+      const encoded = Effect.flatMap(method.handler(event), encode);
       return trace
         ? Effect.withSpan(encoded, "desktop.ipc.method", {
             attributes: { channel: method.channel },
