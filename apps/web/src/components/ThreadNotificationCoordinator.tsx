@@ -68,6 +68,7 @@ import {
 import { useWindowProjectScopeStore } from "../windowProjectScope";
 import { environmentProjects } from "../state/projects";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
+import { openNotifiedThread, workspaceNotificationLabel } from "../fork/workspaceNavigation";
 
 interface NotificationState extends ThreadNotificationObservation {
   readonly raw: OrchestrationV2ThreadShell;
@@ -316,10 +317,10 @@ export function startThreadNotifications(
       entry?.previous.get(threadId)?.thread ??
       entry?.restingSideChats.get(threadId) ??
       (sideChatParentId ? { lineage: { sideChat: true, parentThreadId: sideChatParentId } } : null);
-    void router.navigate({
-      to: "/$environmentId/$threadId",
-      params: resolveThreadOpenRoute(threadRef, thread, false),
-    });
+    const target = resolveThreadOpenRoute(threadRef, thread, false);
+    openNotifiedThread(target.environmentId, target.threadId, (options) =>
+      router.navigate(options),
+    );
   };
   const presentBrowserNotification = (input: Omit<DesktopThreadNotification, "id">) => {
     if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
@@ -430,11 +431,12 @@ export function startThreadNotifications(
     const threadRef = { environmentId, threadId: thread.id };
     // A thread watched in its own focused window needs no toast or OS notification.
     if (isThreadPopoutFocused(threadRef)) return;
-    const openThread = () =>
-      void router.navigate({
-        to: "/$environmentId/$threadId",
-        params: resolveThreadOpenRoute(threadRef, thread, false),
-      });
+    const openThread = () => {
+      const target = resolveThreadOpenRoute(threadRef, thread, false);
+      openNotifiedThread(target.environmentId, target.threadId, (options) =>
+        router.navigate(options),
+      );
+    };
     if (
       inAppNotificationsEnabled &&
       document.visibilityState === "visible" &&
@@ -447,7 +449,7 @@ export function startThreadNotifications(
         onRemove: (): void => forgetToast(toastKey, toastId),
         type: kind === "completion" ? "success" : status === "failed" ? "error" : "warning",
         title,
-        description: thread.title,
+        description: workspaceNotificationLabel(environmentId, thread.id, thread.title),
         data: {
           hideCopyButton: true,
           leadingIcon:
@@ -486,7 +488,7 @@ export function startThreadNotifications(
       threadId: thread.id,
       sideChatParentId: thread.lineage.sideChat ? thread.lineage.parentThreadId : null,
       title,
-      body: thread.title,
+      body: workspaceNotificationLabel(environmentId, thread.id, thread.title),
       visitedAtMs: thread.lastVisitedAt ? visitedAtMs(thread) : null,
       completion: kind === "completion",
     };
