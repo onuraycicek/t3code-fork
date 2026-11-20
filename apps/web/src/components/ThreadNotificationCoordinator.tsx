@@ -55,6 +55,7 @@ import {
 import { useWindowProjectScopeStore } from "../windowProjectScope";
 import { environmentProjects } from "../state/projects";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
+import { openNotifiedThread, workspaceNotificationLabel } from "../fork/workspaceNavigation";
 
 interface NotificationState extends ThreadNotificationObservation {
   readonly raw: OrchestrationV2ThreadShell;
@@ -234,7 +235,7 @@ export function startThreadNotifications(
         onRemove: (): void => forgetToast(toastKey, toastId),
         type: kind === "completion" ? "success" : status === "failed" ? "error" : "warning",
         title,
-        description: thread.title,
+        description: workspaceNotificationLabel(environmentId, thread.id, thread.title),
         data: {
           hideCopyButton: true,
           leadingIcon:
@@ -255,10 +256,7 @@ export function startThreadNotifications(
           onClick: () => {
             toastManager.close(toastId);
             if (revealThreadPopout(threadRef)) return;
-            void router.navigate({
-              to: "/$environmentId/$threadId",
-              params: { environmentId, threadId: thread.id },
-            });
+            openNotifiedThread(environmentId, thread.id, (options) => router.navigate(options));
           },
         },
       });
@@ -276,7 +274,7 @@ export function startThreadNotifications(
     const tag = threadNotificationTag(environmentId, thread.id);
     try {
       const notification = new Notification(title, {
-        body: thread.title,
+        body: workspaceNotificationLabel(environmentId, thread.id, thread.title),
         // Windows closes a toast that reuses a tag as soon as it shows, so its click never fires;
         // trackNotification closes the thread's previous one instead.
         tag: windows ? `${tag}-${(notificationSequence += 1)}` : tag,
@@ -290,10 +288,7 @@ export function startThreadNotifications(
         if (revealThreadPopout(threadRef)) return;
         window.focus();
         void window.desktopBridge?.revealWindow().catch(() => undefined);
-        void router.navigate({
-          to: "/$environmentId/$threadId",
-          params: { environmentId, threadId: thread.id },
-        });
+        openNotifiedThread(environmentId, thread.id, (options) => router.navigate(options));
       });
     } catch {
       // Some browsers expose Notification but reject desktop presentation.
