@@ -58,6 +58,7 @@ import {
 import { useWindowProjectScopeStore } from "../windowProjectScope";
 import { environmentProjects } from "../state/projects";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
+import { openNotifiedThread, workspaceNotificationLabel } from "../fork/workspaceNavigation";
 
 interface NotificationState extends ThreadNotificationObservation {
   readonly raw: OrchestrationV2ThreadShell;
@@ -297,11 +298,12 @@ export function startThreadNotifications(
     const threadRef = { environmentId, threadId: thread.id };
     // A thread watched in its own focused window needs no toast or OS notification.
     if (isThreadPopoutFocused(threadRef)) return;
-    const openThread = () =>
-      void router.navigate({
-        to: "/$environmentId/$threadId",
-        params: resolveThreadOpenRoute(threadRef, thread, false),
-      });
+    const openThread = () => {
+      const target = resolveThreadOpenRoute(threadRef, thread, false);
+      openNotifiedThread(target.environmentId, target.threadId, (options) =>
+        router.navigate(options),
+      );
+    };
     if (
       inAppNotificationsEnabled &&
       document.visibilityState === "visible" &&
@@ -314,7 +316,7 @@ export function startThreadNotifications(
         onRemove: (): void => forgetToast(toastKey, toastId),
         type: kind === "completion" ? "success" : status === "failed" ? "error" : "warning",
         title,
-        description: thread.title,
+        description: workspaceNotificationLabel(environmentId, thread.id, thread.title),
         data: {
           hideCopyButton: true,
           leadingIcon:
@@ -353,7 +355,7 @@ export function startThreadNotifications(
     const tag = threadNotificationTag(environmentId, thread.id);
     try {
       const notification = new Notification(title, {
-        body: thread.title,
+        body: workspaceNotificationLabel(environmentId, thread.id, thread.title),
         // Closing the previous banner must not withdraw its replacement with the same native ID.
         tag: windows || macDesktop ? `${tag}-${(notificationSequence += 1)}` : tag,
         silent: true,
