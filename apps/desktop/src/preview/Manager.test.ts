@@ -1755,11 +1755,14 @@ describe("PreviewManager", () => {
         ) as unknown as typeof contents.debugger.sendCommand;
         fromId.mockReturnValue(contents);
         const manager = yield* PreviewManager.PreviewManager;
-        yield* manager.setMainWindow({
-          isDestroyed: () => false,
-          once: vi.fn(),
-          webContents: mainWebContents,
-        } as never);
+        yield* manager.registerAppWindow(
+          {
+            isDestroyed: () => false,
+            once: vi.fn(),
+            webContents: mainWebContents,
+          } as never,
+          { primary: true },
+        );
         const capturing = yield* Queue.unbounded<boolean>();
         const sizes = yield* Queue.unbounded<PreviewManager.PreviewTabState["viewerSize"]>();
         let size: PreviewManager.PreviewTabState["viewerSize"] = null;
