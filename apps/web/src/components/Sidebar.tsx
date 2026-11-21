@@ -284,6 +284,8 @@ import { isSidebarProjectDropAllowed } from "../fork/sidebarProjectGroups.logic"
 import { isSidebarProjectListItem } from "../fork/sidebarProjectItems";
 import { useSidebarProjectGrouping } from "../fork/useSidebarProjectGrouping";
 import { WorkspaceSwitcher } from "../fork/WorkspaceSwitcher";
+import { useForkWorkspaceThreads } from "../fork/useForkWorkspaceThreads";
+import { forkWorkspaceMenuState, moveThreadToWorkspace } from "../fork/workspacesStore";
 import {
   composerDraftHasUserContent,
   DraftId,
@@ -1224,7 +1226,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
   });
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
-  const threads = useQuietThreadShells(isSearchingThreads);
+  const threads = useForkWorkspaceThreads(useQuietThreadShells(isSearchingThreads)); // fork: workspace filter
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0
@@ -3347,6 +3349,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           api.contextMenu.show(
             buildSidebarThreadMenuItems(
               {
+                ...forkWorkspaceMenuState(threadRef, thread), // fork
                 canOpenInSplit:
                   useChatPanesStore.getState().root !== null ||
                   (routeThreadRefRef.current !== null &&
@@ -3403,6 +3406,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           !checkThreadOperations([thread], isThreadTriageAction(clicked.value), messages)
         )
           return;
+        if (clicked.value?.startsWith("fork-workspace:")) {
+          void moveThreadToWorkspace(threadRef, clicked.value.slice("fork-workspace:".length)); // fork
+          return;
+        }
         if (clicked.value?.startsWith("snooze:")) {
           const preset =
             clicked.value === "snooze:custom"
