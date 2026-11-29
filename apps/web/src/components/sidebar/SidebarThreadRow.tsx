@@ -2104,6 +2104,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         statusIcon={topStatus?.icon === "done" || topStatus?.icon == null ? null : topStatus.icon}
         statusClassName={topStatus?.className}
         draftIndicator={draftIndicator}
+        hostPressureIcon={hostPressureIcon}
         timeLabel={<RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />}
         onDiscardDraft={hasUnsentDraft ? handleDiscardDraftClick : undefined}
         snoozeOpen={snoozeMenuOpen}
