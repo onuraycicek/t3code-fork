@@ -52,6 +52,7 @@ export function SidebarCompactThreadRow(props: {
   statusIcon: CompactRowStatusIcon | null;
   statusClassName: string | undefined;
   draftIndicator: ReactNode;
+  hostPressureIcon: ReactNode;
   timeLabel: ReactNode;
   /** Hover actions; each is omitted when the row does not support it. */
   onDiscardDraft: ComponentProps<"button">["onClick"];
@@ -123,6 +124,7 @@ export function SidebarCompactThreadRow(props: {
                 {props.title}
               </span>
             )}
+            {props.hostPressureIcon}
             {props.dragging ? (
               props.dragBadge
             ) : (
