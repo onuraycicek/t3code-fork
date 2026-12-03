@@ -1,6 +1,7 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   ForkWorkspaceIcon,
+  type ForkWorkspaceLayout,
   type ForkWorkspaceRegistry,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
@@ -18,7 +19,9 @@ import {
 } from "./chatPanesStore";
 import { findLeafByThreadKey } from "./chatPanes.logic";
 import {
+  layoutForServer,
   layoutTabs,
+  mergeLayoutTabs,
   moveThreadTagChanges,
   nextWorkspaceName,
   threadWorkspaceIds,
@@ -27,10 +30,10 @@ import {
   withoutDraftTabs,
 } from "./workspaces.logic";
 
-// The registry (ids, names, icons, order, default) is the server's (fork/workspaceRegistry.ts);
+// The registry (ids, names, icons, order, default, a copy of each layout) is the server's;
 // threads join through the tag `workspace:<id>`. Kept here: layouts, each window's workspace,
-// a registry cache. Edits apply optimistically and go out with their base revision; a
-// conflict re-applies them to the newer registry, so no client overwrites another's edit.
+// a registry cache. Edits apply optimistically with their base revision; a conflict re-applies
+// them, and a workspace that starts with no tabs here takes the server's layout copy.
 
 const WORKSPACES_KEY = "t3code:fork-workspaces:v1";
 const LEASES_KEY = "t3code:fork-workspace-leases:v1";
@@ -48,6 +51,8 @@ const PENDING_UNTAG_KEY = "t3code:fork-workspace-pending-untag:v1";
 const PENDING_TAG_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const REGISTRY_RETRY_MS = 3_000;
 const REGISTRY_MAX_CONFLICTS = 5;
+/** A layout change goes to the server after this long without further changes. */
+const LAYOUT_PUSH_DELAY_MS = 1_500;
 
 const LEASE_HEARTBEAT_MS = 15_000;
 const LEASE_STALE_MS = 45_000;
@@ -210,6 +215,10 @@ let secondary = false;
 let started = false;
 /** Set while a layout is being loaded, so the save subscription skips it. */
 let loading = false;
+/** Workspaces with no tabs in this browser's storage when the window started. */
+const startedEmpty = new Set<string>();
+/** True once the first server registry has been read (and its layouts restored). */
+let layoutsRestored = false;
 
 function claimLease(id: string, releaseId?: string): void {
   const leases = readLeases();
@@ -263,6 +272,62 @@ function saveActiveLayout(): void {
           : { ...workspace, layout: withoutDraftTabs(workspace.layout, layout.draftTabKeys) },
     ),
   }));
+  scheduleLayoutPush(activeId);
+}
+
+function encodeLayout(layout: PaneLayout): ForkWorkspaceLayout {
+  return { version: PANE_LAYOUT_VERSION, state: layoutForServer(layout) };
+}
+
+function decodeServerLayout(layout: ForkWorkspaceLayout | undefined): PaneLayout | null {
+  return layout ? decodePaneLayout(layout.state, layout.version) : null;
+}
+
+let layoutPushTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Copies `id`'s saved layout into the registry once changes settle (see the header). */
+function scheduleLayoutPush(id: string): void {
+  if (layoutPushTimer !== null) clearTimeout(layoutPushTimer);
+  layoutPushTimer = setTimeout(() => {
+    layoutPushTimer = null;
+    // Until the first registry has been read, the server copy may still be restored here.
+    if (!layoutsRestored) return;
+    const layout = readStored().workspaces.find((workspace) => workspace.id === id)?.layout;
+    if (!layout) return;
+    const encoded = encodeLayout(layout);
+    const json = JSON.stringify(encoded);
+    const current = viewRegistry().workspaces.find((workspace) => workspace.id === id);
+    if (!current || JSON.stringify(current.layout ?? null) === json) return;
+    commit((registry) => ({
+      ...registry,
+      workspaces: registry.workspaces.map((workspace) =>
+        workspace.id === id ? { ...workspace, layout: encoded } : workspace,
+      ),
+    }));
+  }, LAYOUT_PUSH_DELAY_MS);
+}
+
+/** Sends the layouts the server has no copy of yet (the first run after this was added). */
+function backfillServerLayouts(): void {
+  const busy = new Set(busyIdsFor(token));
+  const missing = new Map(
+    readStored()
+      .workspaces.filter(
+        (workspace) => !busy.has(workspace.id) && layoutTabs(workspace.layout).length > 0,
+      )
+      .map((workspace) => [workspace.id, encodeLayout(workspace.layout)] as const),
+  );
+  for (const workspace of viewRegistry().workspaces) {
+    if (workspace.layout) missing.delete(workspace.id);
+  }
+  if (missing.size === 0) return;
+  commit((registry) => ({
+    ...registry,
+    workspaces: registry.workspaces.map((workspace) => {
+      const layout = workspace.layout ? undefined : missing.get(workspace.id);
+      return layout ? { ...workspace, layout } : workspace;
+    }),
+  }));
 }
 
 function activate(stored: StoredWorkspaces, id: string, previousId?: string): PaneLayout {
@@ -288,6 +353,9 @@ function startWorkspaces(): void {
   secondary = isSecondaryAppWindow();
 
   let stored = readStored();
+  for (const workspace of stored.workspaces) {
+    if (layoutTabs(workspace.layout).length === 0) startedEmpty.add(workspace.id);
+  }
   if (stored.workspaces.length === 0) {
     const id = randomUUID();
     stored = {
@@ -373,10 +441,11 @@ function localRegistry(): RegistryValue {
   const stored = readStored();
   return {
     revision: -1,
-    workspaces: stored.workspaces.map(({ id, name, icon }) => ({
+    workspaces: stored.workspaces.map(({ id, name, icon, layout }) => ({
       id,
       name,
       ...(icon ? { icon } : {}),
+      ...(layoutTabs(layout).length > 0 ? { layout: encodeLayout(layout) } : {}),
     })),
     defaultWorkspaceId: stored.defaultWorkspaceId ?? cachedDefaultId(stored),
   };
@@ -401,16 +470,43 @@ function applyView(): void {
   const view = viewRegistry();
   const before = readStored();
   const layouts = new Map(before.workspaces.map((workspace) => [workspace.id, workspace.layout]));
+  const restoring = serverRegistry !== null && !layoutsRestored;
+  const { activeId: activeBefore } = useWorkspacesStore.getState();
+  let restoredActive: PaneLayout | null = null;
+  const layoutFor = (workspace: RegistryValue["workspaces"][number]): PaneLayout => {
+    const local = layouts.get(workspace.id);
+    if (!restoring || (local && !startedEmpty.has(workspace.id))) {
+      return local ?? EMPTY_PANE_LAYOUT;
+    }
+    // This window started without tabs here: the server copy wins, keeping any tab
+    // opened since then (the route's thread).
+    const fromServer = decodeServerLayout(workspace.layout);
+    if (!fromServer || layoutTabs(fromServer).length === 0) return local ?? EMPTY_PANE_LAYOUT;
+    const merged = local ? mergeLayoutTabs(fromServer, local) : fromServer;
+    if (workspace.id === activeBefore) restoredActive = merged;
+    return merged;
+  };
   const next = updateStored((stored) => ({
     ...stored,
     workspaces: view.workspaces.map((workspace) => ({
       id: workspace.id,
       name: workspace.name,
-      layout: layouts.get(workspace.id) ?? EMPTY_PANE_LAYOUT,
+      layout: layoutFor(workspace),
       ...(workspace.icon ? { icon: workspace.icon } : {}),
     })),
     defaultWorkspaceId: view.defaultWorkspaceId,
   }));
+  if (restoring) {
+    layoutsRestored = true;
+    startedEmpty.clear();
+    if (restoredActive) {
+      loading = true;
+      useChatPanesStore.getState().loadLayout(restoredActive);
+      loading = false;
+      onActiveReplaced?.(restoredActive);
+    }
+    queueMicrotask(backfillServerLayouts);
+  }
   useWorkspacesStore.setState({ registryReady: serverRegistry !== null });
   const { activeId } = useWorkspacesStore.getState();
   if (
