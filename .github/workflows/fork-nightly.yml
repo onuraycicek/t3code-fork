@@ -222,6 +222,11 @@ jobs:
         with:
           node-version: 24
 
+      # The desktop build shells out to a bare `pnpm` (through Vite+), so put
+      # corepack's shim on PATH; the version comes from packageManager.
+      - name: Put pnpm on PATH
+        run: corepack enable pnpm && pnpm --version
+
       # No pnpm store cache on macOS: restoring the ~1.6 GB store took about as
       # long as a fresh install (75 s restore + 169 s install measured).
       # Electron and electron-builder download their binaries on every build.
