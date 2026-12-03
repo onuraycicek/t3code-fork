@@ -320,6 +320,11 @@ jobs:
           NOTES: ${{ needs.sync.outputs.notes }}
         run: |
           printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
+          # GitHub rejects a release body over 125000 characters (HTTP 422); after a
+          # long gap the upstream changelog alone passes that.
+          if [ "$(wc -m < "$RUNNER_TEMP/notes.md")" -gt 120000 ]; then
+            python3 -c 'import sys; p = sys.argv[1]; t = open(p).read()[:120000]; t = t[: t.rfind("\n")]; open(p, "w").write(t + "\n\n_Notes cut at GitHub'"'"'s size limit._\n")' "$RUNNER_TEMP/notes.md"
+          fi
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" \
             --prerelease \
             --target "${{ needs.sync.outputs.sha }}" \
