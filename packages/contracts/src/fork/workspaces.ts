@@ -35,10 +35,22 @@ export const ForkWorkspaceIcon = Schema.Union([
 ]);
 export type ForkWorkspaceIcon = typeof ForkWorkspaceIcon.Type;
 
+/**
+ * The workspace's pane layout (tabs and splits) as the web client persists it, with its
+ * format version. Opaque to the server: kept here so a lost browser storage or a crash
+ * does not lose which threads were open where. The client decodes and migrates it.
+ */
+export const ForkWorkspaceLayout = Schema.Struct({
+  version: NonNegativeInt,
+  state: Schema.Unknown,
+});
+export type ForkWorkspaceLayout = typeof ForkWorkspaceLayout.Type;
+
 export const ForkWorkspace = Schema.Struct({
   id: ForkWorkspaceId,
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(80)),
   icon: Schema.optional(ForkWorkspaceIcon),
+  layout: Schema.optional(ForkWorkspaceLayout),
 });
 export type ForkWorkspace = typeof ForkWorkspace.Type;
 
