@@ -1,3 +1,4 @@
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   forkWorkspaceIdsFromTags,
   forkWorkspaceTag,
@@ -5,7 +6,14 @@ import {
 } from "@t3tools/contracts";
 
 import type { ThreadStatusPill } from "../components/Sidebar.logic";
-import { closeTab, collectLeaves, findLeaf, findLeafByThreadKey } from "./chatPanes.logic";
+import {
+  closeTab,
+  collectLeaves,
+  findLeaf,
+  findLeafByThreadKey,
+  type ChatPaneLeaf,
+  type ChatPaneNode,
+} from "./chatPanes.logic";
 import type { PaneLayout } from "./chatPanesStore";
 
 /**
@@ -93,6 +101,45 @@ export function withoutDraftTabs(layout: PaneLayout, draftKeys: readonly string[
     focusedPaneId,
     history,
     draftTabKeys: layout.draftTabKeys.filter((key) => !dropped.has(key)),
+  };
+}
+
+/** History entries kept in the server copy of a layout. */
+const SERVER_LAYOUT_HISTORY = 50;
+
+/** The layout as it goes to the server: no draft tabs (a draft has no server thread). */
+export function layoutForServer(layout: PaneLayout): PaneLayout {
+  const clean = withoutDraftTabs(layout, layout.draftTabKeys);
+  return {
+    root: clean.root,
+    focusedPaneId: clean.focusedPaneId,
+    history: clean.history.slice(0, SERVER_LAYOUT_HISTORY),
+    draftTabKeys: [],
+  };
+}
+
+/**
+ * `base` with every tab of `extra` it lacks appended to its focused pane. Used when a
+ * layout restored from the server meets tabs this window opened before it arrived.
+ */
+export function mergeLayoutTabs(base: PaneLayout, extra: PaneLayout): PaneLayout {
+  if (!base.root) return extra;
+  const missing = layoutTabs(extra).filter(
+    (tab) => !findLeafByThreadKey(base.root!, scopedThreadKey(tab)),
+  );
+  if (missing.length === 0) return base;
+  const target =
+    (base.focusedPaneId && findLeaf(base.root, base.focusedPaneId)) || collectLeaves(base.root)[0]!;
+  const root = replaceLeaf(base.root, target.id, { ...target, tabs: [...target.tabs, ...missing] });
+  return { ...base, root, draftTabKeys: [...base.draftTabKeys, ...extra.draftTabKeys] };
+}
+
+function replaceLeaf(node: ChatPaneNode, id: string, leaf: ChatPaneLeaf): ChatPaneNode {
+  if (node.kind === "leaf") return node.id === id ? leaf : node;
+  return {
+    ...node,
+    first: replaceLeaf(node.first, id, leaf),
+    second: replaceLeaf(node.second, id, leaf),
   };
 }
 

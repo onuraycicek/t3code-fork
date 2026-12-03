@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import type { ChatPaneNode } from "./chatPanes.logic";
+import type { PaneLayout } from "./chatPanesStore";
 import {
   isThreadInWorkspace,
+  layoutForServer,
+  layoutTabs,
+  mergeLayoutTabs,
   moveThreadTagChanges,
   pickWorkspaceForWindow,
   reorderWorkspaces,
@@ -112,5 +117,57 @@ describe("pickWorkspaceForWindow", () => {
     expect(
       pickWorkspaceForWindow({ ids, sessionId: null, rememberedId: null, busyIds: ids }),
     ).toBeNull();
+  });
+});
+
+const tab = (threadId: string) => ({ environmentId: "e", threadId }) as never;
+const leaf = (id: string, ids: string[]): ChatPaneNode => ({
+  kind: "leaf",
+  id,
+  tabs: ids.map(tab),
+  activeKey: ids[0] ? `e:${ids[0]}` : null,
+});
+const layout = (root: ChatPaneNode | null, focusedPaneId: string | null): PaneLayout => ({
+  root,
+  focusedPaneId,
+  history: [],
+  draftTabKeys: [],
+});
+const ids = (value: PaneLayout) =>
+  layoutTabs(value).map((ref) => (ref as { threadId: string }).threadId);
+
+describe("mergeLayoutTabs", () => {
+  it("keeps the server layout and adds tabs opened since into its focused pane", () => {
+    const server = layout(
+      {
+        kind: "split",
+        id: "s",
+        direction: "horizontal",
+        ratio: 0.5,
+        first: leaf("a", ["1"]),
+        second: leaf("b", ["2"]),
+      },
+      "b",
+    );
+    const merged = mergeLayoutTabs(server, layout(leaf("pane-seed", ["2", "3"]), "pane-seed"));
+    expect(ids(merged)).toEqual(["1", "2", "3"]);
+    expect(merged.root?.kind).toBe("split");
+  });
+
+  it("takes the other layout when there is nothing to merge into", () => {
+    const local = layout(leaf("pane-seed", ["9"]), "pane-seed");
+    expect(mergeLayoutTabs(layout(null, null), local)).toBe(local);
+  });
+});
+
+describe("layoutForServer", () => {
+  it("drops draft tabs, which have no server thread", () => {
+    const value: PaneLayout = {
+      ...layout(leaf("pane-seed", ["1", "draft"]), "pane-seed"),
+      draftTabKeys: ["e:draft"],
+    };
+    const sent = layoutForServer(value);
+    expect(ids(sent)).toEqual(["1"]);
+    expect(sent.draftTabKeys).toEqual([]);
   });
 });
