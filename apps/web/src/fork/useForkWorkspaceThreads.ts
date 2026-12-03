@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 
+import { useAllThreadsStore } from "./AllThreadsToggle";
 import { isThreadInWorkspace, type WorkspaceMembershipContext } from "./workspaces.logic";
 import { forkEnvironmentKey, forkThreadTagsAtom, type ForkThreadTags } from "./workspaceServer";
 import { useWorkspacesStore } from "./workspacesStore";
@@ -28,7 +29,7 @@ export function rootThreadKey(thread: EnvironmentThreadShell): string | null {
  * Fork: the sidebar's threads narrowed to the active workspace: its members (by the
  * `workspace:<id>` tag, untagged ones in the default workspace) plus whatever is open as
  * a tab in it. Until the server registry arrives nothing is filtered, so an unloaded
- * registry never reads as an empty workspace.
+ * registry never reads as an empty workspace. "Show all chats" lifts the filter.
  */
 export function useForkWorkspaceThreads<T extends EnvironmentThreadShell>(
   threads: ReadonlyArray<T>,
@@ -39,8 +40,9 @@ export function useForkWorkspaceThreads<T extends EnvironmentThreadShell>(
   const workspaces = useWorkspacesStore((state) => state.workspaces);
   const environmentKey = forkEnvironmentKey(threads.map((thread) => thread.environmentId));
   const threadTags = useAtomValue(forkThreadTagsAtom(environmentKey));
+  const showAll = useAllThreadsStore((state) => state.showAll);
 
-  if (!registryReady || defaultId === null || !activeId) return threads;
+  if (showAll || !registryReady || defaultId === null || !activeId) return threads;
   const context = membershipContext(
     workspaces.map((workspace) => workspace.id),
     defaultId,
