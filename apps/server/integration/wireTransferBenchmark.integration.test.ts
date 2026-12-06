@@ -216,6 +216,7 @@ import * as WorkspaceFileSystem from "../src/workspace/WorkspaceFileSystem.ts";
 import * as WorkspaceFolders from "../src/workspace/WorkspaceFolders.ts";
 import * as WorkspacePaths from "../src/workspace/WorkspacePaths.ts";
 import * as Ws from "../src/ws.ts";
+import * as ForkWorkspaceRegistry from "../src/fork/workspaceRegistry.ts";
 import {
   diffWebSocketTransferTotals,
   measureHttpGet,
@@ -1533,6 +1534,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
           markDisconnected: () => Effect.void,
           awaitInvalidation: () => Effect.never,
         }),
+        Layer.mock(ForkWorkspaceRegistry.ForkWorkspaceRegistry)({}), // fork
       ).pipe(Layer.provideMerge(layerConfigAndAuth));
 
       class BenchmarkHttpApi extends HttpApi.make("environment")
