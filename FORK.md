@@ -98,7 +98,8 @@ files only carry small hook-up edits:
   thread menu. `threadActionMenu.logic.ts`: the "Move to workspace" submenu.
 - Workspaces RPC: `contracts/src/rpc.ts` (two methods, two Rpcs, group entries),
   `contracts/src/index.ts`, `server/src/ws.ts` (handlers), `auth/RpcAuthorization.ts`,
-  `observability/RpcInstrumentation.ts`, `server.ts` (layer), `ws.test.ts` (mock layer),
+  `observability/RpcInstrumentation.ts`, `server.ts` (layer), `ws.test.ts` and
+  `integration/wireTransferBenchmark.integration.test.ts` (mock layer),
   `client-runtime/src/rpc/client.ts` (subscription tag).
 - `ThreadNotificationCoordinator.tsx`: notification text via `workspaceNotificationLabel`, clicks via `openNotifiedThread`.
 - `Sidebar.tsx`, `Sidebar.logic.ts`, `Sidebar.drag.ts`: call sites into
@@ -110,10 +111,9 @@ files only carry small hook-up edits:
 - `SettingsPanels.tsx`: renders `<ForkSettingsRows />` (setting stored in
   `fork/forkPrefsStore.ts`, not in the upstream settings schema).
 - `threadActionMenu.logic.ts`, `contextMenuFallback.ts`: "Open in split" item.
-- `desktopUpdate.logic.ts`: release links fall back to `fork/forkRepo.ts` when no update repository is configured (tests updated).
+- `desktopUpdate.logic.ts`: release links fall back to `fork/forkRepo.ts` when no update repository is configured.
 - Server: `Orchestrator.ts` (`forkQueueHold` in `startNextQueuedRun`),
-  `QueuedRunOrder.ts` (`forkWakeFirst`), `server.ts` (sweep layer),
-  `runtimeLayer.test.ts` (one wake dispatched later).
+  `QueuedRunOrder.ts` (`forkWakeFirst`), `server.ts` (sweep layer).
 - Terminal move: `contracts/src/fork/terminalMove.ts` exported from
   `contracts/src/index.ts`; `contracts/src/rpc.ts` (method name, Rpc, group
   entry), `server/src/ws.ts`, `auth/RpcAuthorization.ts`,
