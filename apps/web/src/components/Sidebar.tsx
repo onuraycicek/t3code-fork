@@ -1260,7 +1260,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const routeThreadKey = routeThreadRef ? scopedThreadKey(routeThreadRef) : null;
   const pagePanelRef = usePagePanelRef();
   const shortcutPanelRef = routeThreadRef ?? pagePanelRef;
-  const routeThreadRefRef = useRef(routeThreadRef);
 
   // A selection made under one scope can hold threads the next scope hides.
   // The viewport outlives the scope and does not anchor, so a new list starts at the top.
@@ -2360,7 +2359,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const sectionByThreadKeyRef = useRef(sectionByThreadKey);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes committed list data to refs read by stable drag and sweep callbacks
   useLayoutEffect(() => {
-    routeThreadRefRef.current = routeThreadRef;
     projectGroupsRef.current = projectGroups;
     orderedThreadKeysRef.current = orderedThreadKeys;
     threadByKeyRef.current = threadByKey;
@@ -3565,8 +3563,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 ...forkWorkspaceMenuState(threadRef, thread), // fork
                 canOpenInSplit:
                   useChatPanesStore.getState().root !== null ||
-                  (routeThreadRefRef.current !== null &&
-                    scopedThreadKey(routeThreadRefRef.current) !== threadKey),
+                  (routeThreadRef !== null && scopedThreadKey(routeThreadRef) !== threadKey),
                 canOperate,
                 canTriage: threadTriagePermitted(threadRef.environmentId),
                 ...(readEnvironmentThreadGroupsEnabled(thread.environmentId)
@@ -3647,7 +3644,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             void setThreadGroups(ungrouped([thread]));
             return;
           case "open-in-split":
-            if (openChatPaneSplit(routeThreadRefRef.current, threadRef, "right")) {
+            if (openChatPaneSplit(routeThreadRef, threadRef, "right")) {
               void navigateToThread(threadRef);
             }
             return;
