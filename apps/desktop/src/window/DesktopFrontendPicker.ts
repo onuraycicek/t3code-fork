@@ -26,26 +26,23 @@ export const pickCustomFrontend = Effect.fn("desktop.menu.pickCustomFrontend")(f
   const shell = yield* ElectronShell.ElectronShell;
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   // On macOS the app can run with every window closed; the picker then stands alone.
-  const owner = yield* windows.main;
-  const picker = yield* windows.create(
-    {
-      ...(Option.isSome(owner) ? { parent: owner.value, modal: true } : {}),
-      width: 560,
-      height: PICKER_HEIGHT,
-      useContentSize: true,
-      resizable: false,
-      show: false,
-      autoHideMenuBar: true,
-      webPreferences: {
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
-        javascript: false,
-        enablePreferredSizeMode: true,
-      },
+  const owner = yield* windows.currentAppWindow;
+  const picker = yield* windows.create({
+    ...(Option.isSome(owner) ? { parent: owner.value, modal: true } : {}),
+    width: 560,
+    height: PICKER_HEIGHT,
+    useContentSize: true,
+    resizable: false,
+    show: false,
+    autoHideMenuBar: true,
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      javascript: false,
+      enablePreferredSizeMode: true,
     },
-    { auxiliary: true },
-  );
+  });
 
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
   const runSubmit = yield* FiberHandle.makeRuntime<never>();
