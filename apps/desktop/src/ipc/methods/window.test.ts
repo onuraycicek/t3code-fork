@@ -175,7 +175,7 @@ describe("pickFolder", () => {
           Layer.mock(ElectronDialog.ElectronDialog)({
             pickFolder: () => Effect.succeedSome(selectedFolder),
           }),
-          Layer.mock(ElectronWindow.ElectronWindow)({ focusedMainOrFirst: Effect.succeedNone }),
+          Layer.mock(ElectronWindow.ElectronWindow)({ appWindowFor: () => Effect.succeedNone }),
           DesktopBackendPool.layerTest(instances),
           DesktopAppSettings.layerTest({
             ...DesktopAppSettings.DEFAULT_DESKTOP_SETTINGS,
