@@ -40,11 +40,13 @@ function projectExpansionPreferenceKeys(project: SidebarProjectSnapshot): string
 export function useSidebarProjectGrouping<TThread extends GroupableThread>(input: {
   readonly activeThreads: readonly TThread[];
   readonly projectGroups: readonly SidebarProjectSnapshot[];
-  readonly projectGroupByScopeKey: ReadonlyMap<string, SidebarProjectSnapshot>;
   readonly projectFilterActive: boolean;
   readonly routeThreadKey: string | null;
 }) {
-  const { activeThreads, projectGroups, projectGroupByScopeKey, routeThreadKey } = input;
+  const { activeThreads, projectGroups, routeThreadKey } = input;
+  const projectGroupByScopeKey = new Map(
+    projectGroups.map((project) => [project.projectKey, project] as const),
+  );
   const enabled = useForkPrefsStore((state) => state.sidebarProjectGroupingEnabled);
   const active = enabled && !input.projectFilterActive;
   const savedProjectOrder = useForkPrefsStore((state) => state.sidebarProjectOrder);
