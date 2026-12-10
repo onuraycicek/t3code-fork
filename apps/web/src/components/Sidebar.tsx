@@ -541,7 +541,6 @@ function useSidebarThreads(input: {
   // Keeps folders with no active threads, so a project the user filtered to or pinned can start one.
   readonly keepEmptyFolders: (group: SidebarProjectSnapshot) => boolean;
   readonly projectGroups: readonly SidebarProjectSnapshot[];
-  readonly projectGroupByScopeKey: ReadonlyMap<string, SidebarProjectSnapshot>;
 }) {
   const {
     projectScopeKey,
@@ -674,7 +673,6 @@ function useSidebarThreads(input: {
   const grouping = useSidebarProjectGrouping({
     activeThreads,
     projectGroups: input.projectGroups,
-    projectGroupByScopeKey: input.projectGroupByScopeKey,
     // Boring-mode folders already group active threads.
     projectFilterActive: scopedProjectKeys !== null || folderGroups !== null,
     routeThreadKey: routeRowThreadKey,
@@ -1481,7 +1479,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     connectedEnvironmentIds,
     optimisticDrop,
     projectGroups,
-    projectGroupByScopeKey,
     threads: listedThreads,
     delegatedUnderParent,
     routeRowThreadKey,
