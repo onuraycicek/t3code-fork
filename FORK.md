@@ -113,7 +113,7 @@ files only carry small hook-up edits:
 - `threadActionMenu.logic.ts`, `contextMenuFallback.ts`: "Open in split" item.
 - `desktopUpdate.logic.ts`: release links fall back to `fork/forkRepo.ts` when no update repository is configured.
 - Server: `Orchestrator.ts` (`forkQueueHold` in `startNextQueuedRun`),
-  `QueuedRunOrder.ts` (`forkWakeFirst`), `server.ts` (sweep layer).
+  `QueuedRunOrder.ts` (`forkWakeFirst`, `forkWaitsForWake`), `server.ts` (sweep layer).
 - Terminal move: `contracts/src/fork/terminalMove.ts` exported from
   `contracts/src/index.ts`; `contracts/src/rpc.ts` (method name, Rpc, group
   entry), `server/src/ws.ts`, `auth/RpcAuthorization.ts`,
