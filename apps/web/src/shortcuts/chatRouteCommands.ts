@@ -161,7 +161,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
           groups,
           keys: useWindowProjectScopeStore.getState().projectScopeKeys,
           settings: selectProjectGroupingSettings(settings),
-        }).keys;
+        }).projectScopeKeys;
         const { activeThread, activeDraftThread } = readThreadContext();
         const scopedProjectRef = resolveScopedNewThreadProjectRef({
           shiftKey: false,
