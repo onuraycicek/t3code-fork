@@ -46,6 +46,21 @@ export function forkWakeFirst(
   return Number(isWake(right)) - Number(isWake(left));
 }
 
+/** Lane pick: a queued user message waits while a wake notification is still queued. */
+export function forkWaitsForWake(
+  lane: { readonly kind: string },
+  lanes: ReadonlyArray<{
+    readonly kind: string;
+    readonly runs: ReadonlyArray<unknown>;
+    readonly index: number;
+  }>,
+): boolean {
+  return (
+    lane.kind === "message" &&
+    lanes.some((other) => other.kind === "notification" && other.index < other.runs.length)
+  );
+}
+
 function idleSinceMs(runs: HoldProjection["runs"]): number | null {
   let latest: number | null = null;
   for (const run of runs) {
