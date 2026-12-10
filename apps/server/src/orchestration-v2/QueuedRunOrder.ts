@@ -1,5 +1,5 @@
 import type { MessageId } from "@t3tools/contracts/baseSchemas";
-import { forkWakeFirst } from "../fork/queueHold.ts";
+import { forkWaitsForWake, forkWakeFirst } from "../fork/queueHold.ts";
 import type {
   OrchestrationV2ConversationMessage,
   OrchestrationV2Run,
@@ -48,6 +48,7 @@ export function queuedRunsInDeliveryOrder(
   const laneOf = (run: OrchestrationV2Run) => laneByMessageId.get(run.userMessageId) ?? "message";
   if (queued.every((run) => laneOf(run) === "message")) return queued;
   const lanes = LANES.map((lane) => ({
+    kind: lane,
     runs: queued.filter((run) => laneOf(run) === lane),
     index: 0,
   }));
@@ -62,10 +63,9 @@ export function queuedRunsInDeliveryOrder(
       const run = lane.runs[lane.index];
       if (
         run !== undefined &&
+        !forkWaitsForWake(lane, lanes) &&
         (next === undefined ||
-          (forkWakeFirst(projection, run, next.run) ||
-            DateTime.toEpochMillis(run.requestedAt) - DateTime.toEpochMillis(next.run.requestedAt)) <
-            0)
+          DateTime.toEpochMillis(run.requestedAt) < DateTime.toEpochMillis(next.run.requestedAt))
       ) {
         next = { lane, run };
       }
