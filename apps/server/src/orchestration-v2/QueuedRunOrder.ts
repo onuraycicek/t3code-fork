@@ -1,4 +1,4 @@
-import { forkWakeFirst } from "../fork/queueHold.ts";
+import { forkWaitsForWake, forkWakeFirst } from "../fork/queueHold.ts";
 import type {
   MessageId,
   OrchestrationV2ConversationMessage,
@@ -45,6 +45,7 @@ export function queuedRunsInDeliveryOrder(
       left.ordinal - right.ordinal,
   );
   const lanes = LANES.map((lane) => ({
+    kind: lane,
     runs: queued.filter((run) => (laneByMessageId.get(run.userMessageId) ?? "message") === lane),
     index: 0,
   }));
@@ -59,10 +60,9 @@ export function queuedRunsInDeliveryOrder(
       const run = lane.runs[lane.index];
       if (
         run !== undefined &&
+        !forkWaitsForWake(lane, lanes) &&
         (next === undefined ||
-          (forkWakeFirst(projection, run, next.run) ||
-            DateTime.toEpochMillis(run.requestedAt) - DateTime.toEpochMillis(next.run.requestedAt)) <
-            0)
+          DateTime.toEpochMillis(run.requestedAt) < DateTime.toEpochMillis(next.run.requestedAt))
       ) {
         next = { lane, run };
       }

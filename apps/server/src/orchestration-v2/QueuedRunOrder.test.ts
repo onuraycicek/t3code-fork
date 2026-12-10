@@ -17,59 +17,66 @@ const notification = {
 
 describe("queued run delivery order", () => {
   it.each([
-    ["completions", { delegatedCompletion }],
-    ["wake notifications", { notification }],
-  ])("delivers %s and queued messages in request order, keeping manual queue order", (_, kind) => {
-    const projection = {
-      messages: [
-        { id: "message:old" },
-        { id: "message:moved" },
-        { id: "message:earlier-automatic", ...kind },
-        { id: "message:later-automatic", ...kind },
-      ],
-      runs: [
-        {
-          id: "run:old",
-          ordinal: 3,
-          queuePosition: 2,
-          requestedAt: at("10:00:00"),
-          status: "queued",
-          userMessageId: "message:old",
-        },
-        {
-          id: "run:moved",
-          ordinal: 4,
-          queuePosition: 1,
-          requestedAt: at("10:02:00"),
-          status: "queued",
-          userMessageId: "message:moved",
-        },
-        {
-          id: "run:earlier-automatic",
-          ordinal: 2,
-          queuePosition: 3,
-          requestedAt: at("09:59:00"),
-          status: "queued",
-          userMessageId: "message:earlier-automatic",
-        },
-        {
-          id: "run:later-automatic",
-          ordinal: 5,
-          queuePosition: 4,
-          requestedAt: at("10:03:00"),
-          status: "queued",
-          userMessageId: "message:later-automatic",
-        },
-      ],
-    } as never;
+    [
+      "completions",
+      { delegatedCompletion },
+      ["run:earlier-automatic", "run:moved", "run:old", "run:later-automatic"],
+    ],
+    // Fork: queued user messages wait for the agent's wakes (fork/queueHold.ts).
+    [
+      "wake notifications",
+      { notification },
+      ["run:earlier-automatic", "run:later-automatic", "run:moved", "run:old"],
+    ],
+  ])(
+    "delivers %s and queued messages in request order, keeping manual queue order",
+    (_, kind, expected) => {
+      const projection = {
+        messages: [
+          { id: "message:old" },
+          { id: "message:moved" },
+          { id: "message:earlier-automatic", ...kind },
+          { id: "message:later-automatic", ...kind },
+        ],
+        runs: [
+          {
+            id: "run:old",
+            ordinal: 3,
+            queuePosition: 2,
+            requestedAt: at("10:00:00"),
+            status: "queued",
+            userMessageId: "message:old",
+          },
+          {
+            id: "run:moved",
+            ordinal: 4,
+            queuePosition: 1,
+            requestedAt: at("10:02:00"),
+            status: "queued",
+            userMessageId: "message:moved",
+          },
+          {
+            id: "run:earlier-automatic",
+            ordinal: 2,
+            queuePosition: 3,
+            requestedAt: at("09:59:00"),
+            status: "queued",
+            userMessageId: "message:earlier-automatic",
+          },
+          {
+            id: "run:later-automatic",
+            ordinal: 5,
+            queuePosition: 4,
+            requestedAt: at("10:03:00"),
+            status: "queued",
+            userMessageId: "message:later-automatic",
+          },
+        ],
+      } as never;
 
-    expect(queuedRunsInDeliveryOrder(projection).map((run) => run.id)).toEqual([
-      "run:earlier-automatic",
-      "run:moved",
-      "run:old",
-      "run:later-automatic",
-    ]);
-  });
+      expect(queuedRunsInDeliveryOrder(projection).map((run) => run.id)).toEqual(expected);
+    },
+  );
 
   it("keeps request order for a wake saved behind a later completion", () => {
     // Positions an older server saved after moving the message to the end of the queue: it put
