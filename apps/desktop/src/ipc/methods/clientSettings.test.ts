@@ -2,9 +2,6 @@ import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { vi } from "vite-plus/test";
-
-vi.mock("electron", () => ({}));
 
 import * as ElectronApp from "../../electron/ElectronApp.ts";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
@@ -23,12 +20,18 @@ it.effect("tells every other app window that client settings changed", () =>
     yield* setClientSettings.handler(DEFAULT_CLIENT_SETTINGS, { sender: { id: 2 } }).pipe(
       Effect.provide(
         Layer.mergeAll(
-          Layer.mock(ElectronWindow.ElectronWindow, {
+          Layer.succeed(ElectronWindow.ElectronWindow, {
             appWindows: Effect.succeed([appWindow(1), appWindow(2), appWindow(3)]),
-          }),
-          Layer.mock(DesktopClientSettings.DesktopClientSettings, { set: () => Effect.void }),
-          Layer.mock(DesktopSnapShot.DesktopSnapShot, { configure: () => Effect.void }),
-          Layer.mock(ElectronApp.ElectronApp, { preferredSystemLanguages: Effect.succeed(["en"]) }),
+          } as unknown as ElectronWindow.ElectronWindow["Service"]),
+          Layer.succeed(DesktopClientSettings.DesktopClientSettings, {
+            set: () => Effect.void,
+          } as unknown as DesktopClientSettings.DesktopClientSettings["Service"]),
+          Layer.succeed(DesktopSnapShot.DesktopSnapShot, {
+            configure: () => Effect.void,
+          } as unknown as DesktopSnapShot.DesktopSnapShot["Service"]),
+          Layer.succeed(ElectronApp.ElectronApp, {
+            preferredSystemLanguages: Effect.succeed(["en"]),
+          } as unknown as ElectronApp.ElectronApp["Service"]),
         ),
       ),
     );
