@@ -107,13 +107,15 @@ describe("window capture IPC", () => {
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
-          Layer.mock(ElectronWindow.ElectronWindow, {
-            appWindowFor: (sender) => Effect.succeedSome(sender.id === 1 ? first : second),
-          }),
-          Layer.mock(DesktopWindow.DesktopWindow, {
-            snapShotOwner: (id) => Effect.succeed(Option.fromNullishOr(owners.get(id) ?? null)),
-            releaseSnapShot: (id) => Effect.sync(() => void owners.delete(id)),
-          }),
+          Layer.succeed(ElectronWindow.ElectronWindow, {
+            appWindowFor: (sender: { readonly id: number }) =>
+              Effect.succeedSome(sender.id === 1 ? first : second),
+          } as unknown as ElectronWindow.ElectronWindow["Service"]),
+          Layer.succeed(DesktopWindow.DesktopWindow, {
+            snapShotOwner: (id: string) =>
+              Effect.succeed(Option.fromNullishOr(owners.get(id) ?? null)),
+            releaseSnapShot: (id: string) => Effect.sync(() => void owners.delete(id)),
+          } as unknown as DesktopWindow.DesktopWindow["Service"]),
           Layer.succeed(DesktopSnapShot.DesktopSnapShot, {
             listPending: Effect.succeed(pending),
             acknowledge: () => Effect.void,

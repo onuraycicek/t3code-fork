@@ -2334,7 +2334,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               ? ":" + item.group + (item.hidden ? ":hidden" : "")
               : item.kind === "group" && item.collapsed
                 ? ":collapsed"
-              : ""),
+                : ""),
     )
     .join("\n");
   const [sidebarListItemsState, setSidebarListItems] = useState(sidebarListItemsFresh);

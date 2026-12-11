@@ -1445,15 +1445,19 @@ export const make = Effect.gen(function* () {
       if (event.type === "failed") snapShotTargets.delete(captureId);
       else if (Option.isSome(target)) snapShotTargets.set(captureId, target.value);
     }),
-    snapShotOwner: Effect.fn("desktop.window.snapShotOwner")(function* (id) {
-      const owner = snapShotTargets.get(id);
-      return owner === undefined || owner.isDestroyed()
-        ? Option.none<Electron.BrowserWindow>()
-        : Option.some(owner);
-    }),
-    releaseSnapShot: Effect.fn("desktop.window.releaseSnapShot")(function* (id) {
-      snapShotTargets.delete(id);
-    }),
+    snapShotOwner: Effect.fn("desktop.window.snapShotOwner")((id) =>
+      Effect.sync(() => {
+        const owner = snapShotTargets.get(id);
+        return owner === undefined || owner.isDestroyed()
+          ? Option.none<Electron.BrowserWindow>()
+          : Option.some(owner);
+      }),
+    ),
+    releaseSnapShot: Effect.fn("desktop.window.releaseSnapShot")((id) =>
+      Effect.sync(() => {
+        snapShotTargets.delete(id);
+      }),
+    ),
     zoomMain: Effect.fn("desktop.window.zoomMain")(function* (direction) {
       yield* Effect.annotateCurrentSpan({ direction });
       const window = yield* electronWindow.currentAppWindow;

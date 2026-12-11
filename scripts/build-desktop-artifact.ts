@@ -4037,12 +4037,13 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   const stageProdResourcesDir = path.join(stageAppDir, "apps/desktop/prod-resources");
   yield* fs.copy(stageResourcesDir, stageProdResourcesDir);
 
+  // Fork: T3CODE_DESKTOP_SKIP_MAC_PASSKEYS signs without the passkey entitlement,
+  // whose provisioning profile only the upstream team can issue.
+  const skipMacPasskeys = yield* Config.String("T3CODE_DESKTOP_SKIP_MAC_PASSKEYS").pipe(
+    Config.withDefault(""),
+  );
   const configuredMacPasskeySigning =
-    // Fork: T3CODE_DESKTOP_SKIP_MAC_PASSKEYS signs without the passkey entitlement,
-    // whose provisioning profile only the upstream team can issue.
-    options.platform === "mac" &&
-    options.signed &&
-    process.env.T3CODE_DESKTOP_SKIP_MAC_PASSKEYS !== "true"
+    options.platform === "mac" && options.signed && skipMacPasskeys !== "true"
       ? yield* Effect.try({
           try: () => resolveMacPasskeySigningConfiguration(loadRepoEnv({ repoRoot })),
           catch: MacPasskeySigningConfigurationResolutionError.fromCause,
