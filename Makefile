@@ -27,7 +27,7 @@ dev-desktop:
 	$(PNPM) dev:desktop --home-dir $(FORK_HOME)
 
 typecheck:
-	$(PNPM) typecheck
+	$(PNPM) check
 
 # Fork checks: web + contracts typecheck, lint of the files this fork changes,
 # and the unit tests next to them.
@@ -35,16 +35,18 @@ typecheck:
 # files the fork hooks into.
 FORK_TESTS := $(wildcard apps/web/src/fork/*.test.ts apps/desktop/src/fork/*.test.ts apps/server/src/fork/*.test.ts) apps/server/src/orchestration-v2/QueuedRunOrder.test.ts apps/server/src/orchestration-v2/runtimeLayer.test.ts apps/web/src/components/Sidebar.logic.test.ts apps/web/src/components/Sidebar.drag.test.ts apps/web/src/components/threadActionMenu.logic.test.ts packages/contracts/src/settings.test.ts
 
+# Upstream dropped the per-package typecheck tasks (type errors now come from
+# `vp run check`); run the same type checker per package directly.
 typecheck-web:
-	$(PNPM) exec vp run --filter @t3tools/web typecheck
-	$(PNPM) exec vp run --filter @t3tools/contracts typecheck
-	$(PNPM) exec vp run --filter t3 typecheck
+	cd apps/web && $(PNPM) exec effect-tsgo tsrs --noEmit
+	cd packages/contracts && $(PNPM) exec effect-tsgo tsrs --noEmit
+	cd apps/server && $(PNPM) exec effect-tsgo tsrs --noEmit
 
 # Every TS file the fork changes relative to upstream (committed or not).
 FORK_CHANGED_TS = $$( { git diff --name-only --diff-filter=ACMR $$(git merge-base HEAD upstream/main); git ls-files --others --exclude-standard; } | grep -E '\.(ts|tsx)$$' | sort -u)
 
 lint-web:
-	$(PNPM) exec vp lint $(FORK_CHANGED_TS)
+	$(PNPM) exec effect-tsgo vp lint $(FORK_CHANGED_TS)
 
 test-fork:
 	$(PNPM) exec vp test run $(FORK_TESTS)
