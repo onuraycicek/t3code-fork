@@ -91,7 +91,6 @@ files only carry small hook-up edits:
   `chat/useTimelineFollow.ts` guards its timeline scroll keys.
   `chat/useThreadLifecycle.tsx`: one line in `onOpenRelatedThread` hands a
   subagent's tab back to its parent.
-- `DiffPanel.tsx`: reads the pane's thread from `useChatPane()`.
 - `ThreadRouteView.tsx`: `useChatPaneRoute()` + render `<ChatPanes>`; a sent draft's redirect is also followed while the panes render.
 - `Sidebar.tsx`: `<WorkspaceSwitcher />` under the chrome header; `useForkWorkspaceThreads`
   around the thread list; `forkWorkspaceMenuState` and the `fork-workspace:` branch in the
