@@ -418,7 +418,9 @@ describe("readMedia", () => {
         .handler("https://example.com/huge.mp4", { sender: { id: 1 } })
         .pipe(
           Effect.provide(
-            Layer.mock(ElectronWindow.ElectronWindow)({ appWindowFor: () => Effect.succeedSome(main) }),
+            Layer.mock(ElectronWindow.ElectronWindow)({
+              appWindowFor: () => Effect.succeedSome(main),
+            }),
           ),
         );
 
