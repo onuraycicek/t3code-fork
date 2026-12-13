@@ -390,7 +390,7 @@ describe("DesktopClerk", () => {
       showErrorBox: () => Effect.sync(() => errorShown.resolve()),
     } as unknown as ElectronDialog.ElectronDialog["Service"];
     const electronWindow = {
-      currentMainOrFirst: Effect.succeedSome(mainWindow),
+      currentAppWindow: Effect.succeedSome(mainWindow),
       reveal: () => Effect.void,
     } as unknown as ElectronWindow.ElectronWindow["Service"];
     const nightly = {
