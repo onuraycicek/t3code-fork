@@ -82,7 +82,9 @@ it.effect.each([
               shouldUseDarkColors: Effect.succeed(false),
             } as ElectronTheme.ElectronTheme["Service"]),
             Layer.succeed(ElectronWindow.ElectronWindow, {
-              currentAppWindow: Deferred.succeed(mainSeen, undefined).pipe(Effect.as(Option.some(main))),
+              currentAppWindow: Deferred.succeed(mainSeen, undefined).pipe(
+                Effect.as(Option.some(main)),
+              ),
               create: () => Effect.succeed(recovery),
               reveal: () => Effect.void,
             } as unknown as ElectronWindow.ElectronWindow["Service"]),
