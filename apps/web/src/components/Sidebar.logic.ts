@@ -1597,7 +1597,5 @@ export function resolveIndexLandingProject<
     "updated_at",
   );
   const isAvailable = input.isAvailable;
-  return (
-    (isAvailable ? recentProjects.find(isAvailable) : undefined) ?? recentProjects[0] ?? null
-  );
+  return (isAvailable ? recentProjects.find(isAvailable) : undefined) ?? recentProjects[0] ?? null;
 }
