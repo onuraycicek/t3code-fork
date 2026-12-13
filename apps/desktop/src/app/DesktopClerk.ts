@@ -220,7 +220,7 @@ export const make = Effect.gen(function* () {
           Effect.gen(function* () {
             yield* electronApp.whenReady;
             if (options?.awaitLanguageReady) yield* options.awaitLanguageReady;
-            const mainWindow = yield* electronWindow.currentMainOrFirst;
+            const mainWindow = yield* electronWindow.currentAppWindow;
             if (Option.isSome(mainWindow)) yield* electronWindow.reveal(mainWindow.value);
             const { response } = yield* electronDialog.showMessageBox(
               {
