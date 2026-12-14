@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
+import { UserAlertFilledIcon } from "../components/Icons";
 import { ThreadHoverCardTrigger } from "../components/ThreadHoverCard";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../components/ui/tooltip";
 import { cn } from "../lib/utils";
@@ -22,6 +23,7 @@ export type CompactRowStatusIcon =
   | "working"
   | "waiting"
   | "input"
+  | "action"
   | "request"
   | "approval"
   | "failed"
@@ -94,6 +96,8 @@ export function SidebarCompactThreadRow(props: {
               <CircleDotDashedIcon aria-hidden className={iconClass} />
             ) : icon === "input" ? (
               <MessageCircleQuestionIcon aria-hidden className={iconClass} />
+            ) : icon === "action" ? (
+              <UserAlertFilledIcon aria-hidden className={iconClass} />
             ) : icon === "request" ? (
               <UserRoundIcon aria-hidden className={iconClass} />
             ) : icon === "approval" ? (
