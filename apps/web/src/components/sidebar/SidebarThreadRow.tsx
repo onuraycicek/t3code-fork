@@ -2163,7 +2163,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         isActive={props.isActive}
         isUnread={isUnread}
         isWoke={isWoke}
-        needsInput={status === "input" || status === "request"}
+        needsInput={status === "input" || status === "action" || status === "request"}
         receded={shouldRecede}
         statusIcon={topStatus?.icon === "done" || topStatus?.icon == null ? null : topStatus.icon}
         statusClassName={topStatus?.className}
@@ -2180,6 +2180,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               onSnooze={handleSnoozePreset}
               timestampFormat={props.timestampFormat}
               environmentId={thread.environmentId}
+              onDismissWoke={handleDismissWoke}
             />
           ) : null
         }
