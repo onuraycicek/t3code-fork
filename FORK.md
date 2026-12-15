@@ -96,9 +96,8 @@ files only carry small hook-up edits:
   around the thread list; `forkWorkspaceMenuState` and the `fork-workspace:` branch in the
   thread menu. `threadActionMenu.logic.ts`: the "Move to workspace" submenu.
 - Workspaces RPC: `contracts/src/rpc.ts` (two methods, two Rpcs, group entries),
-  `contracts/src/index.ts`, `server/src/ws.ts` (handlers), `auth/RpcAuthorization.ts`,
-  `observability/RpcInstrumentation.ts`, `server.ts` (layer), `ws.test.ts` and
-  `integration/wireTransferBenchmark.integration.test.ts` (mock layer),
+  `contracts/src/index.ts`, `server/src/ws.ts` (handlers in `layerWsRpc`), `auth/RpcAuthorization.ts`,
+  `observability/RpcInstrumentation.ts`, `server.ts` (layer),
   `client-runtime/src/rpc/client.ts` (subscription tag).
 - `ThreadNotificationCoordinator.tsx`: notification text via `workspaceNotificationLabel`, clicks via `openNotifiedThread`.
 - `Sidebar.tsx`, `Sidebar.logic.ts`, `Sidebar.drag.ts`: call sites into
@@ -115,7 +114,7 @@ files only carry small hook-up edits:
   `QueuedRunOrder.ts` (`forkWakeFirst`, `forkWaitsForWake`), `server.ts` (sweep layer).
 - Terminal move: `contracts/src/fork/terminalMove.ts` exported from
   `contracts/src/index.ts`; `contracts/src/rpc.ts` (method name, Rpc, group
-  entry), `server/src/ws.ts`, `auth/RpcAuthorization.ts`,
+  entry), `server/src/ws.ts` (tag in `TERMINAL_WS_RPC_TAGS` + handler), `auth/RpcAuthorization.ts`,
   `observability/RpcInstrumentation.ts` (one line each),
   `terminal/Manager.ts` (`move` on the service, wired to the fork module),
   `terminal/Manager.test.ts` (one move test),
