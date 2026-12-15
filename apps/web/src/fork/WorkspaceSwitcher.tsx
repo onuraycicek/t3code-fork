@@ -29,7 +29,8 @@ import { CollapsibleSectionHeader } from "../components/ui/collapsible-section-h
 import { ScrollArea } from "../components/ui/scroll-area";
 import { cn } from "../lib/utils";
 import { deriveProjectIdentity } from "../projectIdentity";
-import { useProject, useProjects, useThreadShells } from "../state/entities";
+import { useProject, useProjects } from "../state/entities";
+import { useThreadShells } from "./useThreadShells";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useAtomValue } from "@effect/atom-react";
 import {
