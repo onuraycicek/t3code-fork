@@ -1955,7 +1955,7 @@ export default function ThreadTerminalDrawer({
   };
   const moveTerminalToChat = (terminalId: string) => {
     if (!canOperateTerminal) return;
-    const label = terminalLabelById.get(terminalId) ?? getTerminalLabel(terminalId, m);
+    const label = terminalLabelById.get(terminalId) ?? getTerminalLabel(terminalId, messages);
     requestTerminalMove({ threadRef, terminalId, label }); // fork
   };
 
