@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { randomUUID } from "../lib/utils";
 import { usePrimaryEnvironmentId } from "../state/environments";
-import { useThreadShells } from "../state/entities";
+import { useThreadShells } from "./useThreadShells";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { useAtomCommand } from "../state/use-atom-command";
 import { navigateToLayout, type RouteNavigate } from "./workspaceNavigation";
