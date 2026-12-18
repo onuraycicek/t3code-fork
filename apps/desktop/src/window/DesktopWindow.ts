@@ -924,7 +924,7 @@ export const make = Effect.gen(function* () {
       // Hold focus until shortcut release so remaining repeats cannot reach the next app.
       concealWindow: () => {
         concealPendingQuitWindow(window);
-        for (const popout of threadPopouts.values()) {
+        for (const { popout } of threadPopouts.values()) {
           concealPendingQuitWindow(popout);
         }
       },
