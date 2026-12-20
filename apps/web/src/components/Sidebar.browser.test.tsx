@@ -220,10 +220,10 @@ it("offers a way back when the environment filter hides every thread", async () 
   stack.defer(() => useUiStateStore.setState(ui, true));
   const local = project("web");
   const remote = { ...project("api"), environmentId: EnvironmentId.make("remote") };
-  useUiStateStore.setState({
-    sidebarProjectScopeKeys: [],
-    sidebarExcludedEnvironmentIds: [local.environmentId],
-  });
+  const previousScopeKeys = useWindowProjectScopeStore.getState().projectScopeKeys;
+  stack.defer(() => useWindowProjectScopeStore.getState().setProjectScopeKeys(previousScopeKeys));
+  useWindowProjectScopeStore.getState().setProjectScopeKeys([]);
+  useUiStateStore.setState({ sidebarExcludedEnvironmentIds: [local.environmentId] });
   vi.mocked(useEnvironmentIdentities).mockReturnValue([
     { environmentId: local.environmentId, label: "Laptop" },
     { environmentId: remote.environmentId, label: "Studio" },
