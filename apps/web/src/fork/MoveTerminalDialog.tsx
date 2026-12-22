@@ -11,6 +11,7 @@ import { CommandPaletteResults } from "../components/CommandPaletteResults";
 import { ProjectFavicon } from "../components/ProjectFavicon";
 import { CommandDialog, CommandDialogPopup } from "../components/ui/command";
 import { toastManager } from "../components/ui/toast";
+import { readRightPanelSheetLayout } from "../hooks/useRightPanelSheetLayout";
 import { revealThreadTerminal } from "../lib/revealThreadTerminal";
 import { normalizeSearchText } from "../lib/utils";
 import { primaryServerKeybindingsAtom } from "../state/server";
@@ -18,6 +19,7 @@ import { useProjects } from "../state/entities";
 import { useThreadShells } from "./useThreadShells";
 import { terminalEnvironment } from "../state/terminal";
 import { useAtomCommand } from "../state/use-atom-command";
+import { threadPopoutWindow } from "../threadPopoutStore";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { useTerminalMoveStore, type TerminalMoveRequest } from "./terminalMoveStore";
 
@@ -87,7 +89,9 @@ function MoveTerminalPicker({
     });
     if (result._tag !== "Success") return;
     const targetRef = scopeThreadRef(environmentId, targetThreadId);
-    revealThreadTerminal(targetRef, result.value.terminalId);
+    revealThreadTerminal(targetRef, result.value.terminalId, {
+      sheetLayout: readRightPanelSheetLayout(threadPopoutWindow(targetRef) ?? window),
+    });
     void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(targetRef) });
     toastManager.add({ type: "success", title: `Moved ${request.label} to ${title}` });
   };
