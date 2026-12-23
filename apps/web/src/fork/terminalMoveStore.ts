@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { create } from "zustand";
 
 /** Fork: the terminal the "Move to chat" picker is open for, if any. */
