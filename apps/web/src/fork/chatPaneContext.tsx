@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { createContext, useContext, useRef, type ReactNode } from "react";
 
 import type { ChatComposerHandle } from "../components/chat/ChatComposer";
