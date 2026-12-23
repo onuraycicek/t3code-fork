@@ -2,10 +2,9 @@ import {
   TerminalSessionLookupError,
   type TerminalError,
   type TerminalEvent,
-  type TerminalMoveInput,
-  type TerminalMoveResult,
   type TerminalSessionSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/terminal";
+import type { TerminalMoveInput, TerminalMoveResult } from "@t3tools/contracts/fork/terminalMove";
 import { nextTerminalId } from "@t3tools/shared/terminalLabels";
 import * as Effect from "effect/Effect";
 
