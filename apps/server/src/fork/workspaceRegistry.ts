@@ -4,7 +4,7 @@ import {
   type ForkWorkspaceRegistry as ForkWorkspaceRegistryValue,
   type ForkWorkspacesUpdateInput,
   type ForkWorkspacesUpdateResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork/workspaces";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
