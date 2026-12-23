@@ -3,8 +3,8 @@ import {
   ForkWorkspaceIcon,
   type ForkWorkspaceLayout,
   type ForkWorkspaceRegistry,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork/workspaces";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
 

@@ -1,4 +1,4 @@
-import type { DesktopSnapShotId } from "@t3tools/contracts";
+import type { DesktopSnapShotId } from "@t3tools/contracts/ipc";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
