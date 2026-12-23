@@ -73,8 +73,8 @@ const HEIGHT_KEY = "t3code:fork-workspaces-height";
 /** Height of the workspace list until the user drags the divider. */
 const DEFAULT_LIST_HEIGHT = 260;
 const MIN_LIST_HEIGHT = 48;
-/** The thread list below always keeps at least this share of the window. */
-const MAX_LIST_SHARE = 0.75;
+/** Kept free for the title bar, the search row, a few threads and the footer. */
+const RESERVED_HEIGHT = 300;
 
 function readHeight(): number | null {
   try {
@@ -228,7 +228,7 @@ export function WorkspaceSwitcher() {
   const clampHeight = (height: number) => {
     const content =
       listRef.current?.querySelector("[data-slot=scroll-area-viewport]")?.scrollHeight ?? height;
-    const limit = Math.min(content, window.innerHeight * MAX_LIST_SHARE);
+    const limit = Math.min(content, window.innerHeight - RESERVED_HEIGHT);
     return Math.max(MIN_LIST_HEIGHT, Math.min(height, Math.max(limit, MIN_LIST_HEIGHT)));
   };
 
@@ -291,7 +291,10 @@ export function WorkspaceSwitcher() {
             ref={listRef}
             scrollFade
             className="h-auto"
-            style={{ maxHeight: listHeight ?? DEFAULT_LIST_HEIGHT }}
+            // The saved height can exceed the window after a zoom, resize or display change.
+            style={{
+              maxHeight: `max(${MIN_LIST_HEIGHT}px, min(${listHeight ?? DEFAULT_LIST_HEIGHT}px, 100dvh - ${RESERVED_HEIGHT}px))`,
+            }}
           >
             <ul className="flex flex-col gap-px" aria-label="Workspaces">
               {workspaces.map((workspace) => (
