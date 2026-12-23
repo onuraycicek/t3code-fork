@@ -1,6 +1,6 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork UI is English-only; translating it would touch upstream locale catalogs every sync */
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { PanelBottomIcon, PanelRightIcon, XIcon } from "lucide-react";
 import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
