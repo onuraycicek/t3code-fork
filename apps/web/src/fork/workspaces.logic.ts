@@ -1,9 +1,6 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import {
-  forkWorkspaceIdsFromTags,
-  forkWorkspaceTag,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { forkWorkspaceIdsFromTags, forkWorkspaceTag } from "@t3tools/contracts/fork/workspaces";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 import type { ThreadStatusPill } from "../components/Sidebar.logic";
 import {
