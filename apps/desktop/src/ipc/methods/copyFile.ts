@@ -80,7 +80,7 @@ const writeFileToClipboard = Effect.fn("desktop.copyFile.writeClipboard")(functi
 
 const download = Effect.fn("desktop.copyFile.download")(function* (url: string, target: string) {
   const fs = yield* FileSystem.FileSystem;
-  const window = yield* (yield* ElectronWindow.ElectronWindow).main;
+  const window = yield* (yield* ElectronWindow.ElectronWindow).primary;
   if (Option.isNone(window) || !/^https?:$/.test(URL.parse(url)?.protocol ?? "")) {
     return yield* new CopyFileError({ reason: "fetch-failed" });
   }
