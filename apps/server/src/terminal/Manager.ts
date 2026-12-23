@@ -8,6 +8,7 @@ import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ResourceMonitorProcessTableEntry } from "@t3tools/contracts/resourceTelemetry";
 import { ClaudeSettings, CodexSettings } from "@t3tools/contracts/settings";
 import { forkMakeTerminalMove } from "../fork/terminalMove.ts";
+import type { TerminalMoveInput, TerminalMoveResult } from "@t3tools/contracts/fork/terminalMove";
 import {
   DEFAULT_TERMINAL_ID,
   DEFAULT_MAX_TERMINAL_BUFFER_BYTES,
@@ -34,8 +35,6 @@ import {
   type TerminalAttachStreamEvent,
   type TerminalClearInput,
   type TerminalCloseInput,
-  type TerminalMoveInput,
-  type TerminalMoveResult,
   type TerminalEvent,
   type TerminalMetadataStreamEvent,
   type TerminalOpenInput,
