@@ -1,6 +1,9 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork UI is English-only; translating it would touch upstream locale catalogs every sync */
-import type { OrchestrationV2TurnItem, RunId, ScopedThreadRef } from "@t3tools/contracts";
-import type { ModelSelection, ProviderInstanceId } from "@t3tools/contracts";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { createModelSelection } from "@t3tools/shared/model";
 import { ArrowRightLeftIcon, ScanSearchIcon } from "lucide-react";

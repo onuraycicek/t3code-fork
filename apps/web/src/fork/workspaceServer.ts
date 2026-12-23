@@ -6,12 +6,12 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   ORCHESTRATION_V2_WS_METHODS,
-  WS_METHODS,
-  type EnvironmentId,
   type OrchestrationV2ThreadShell,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+} from "@t3tools/contracts/orchestrationV2";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentThreadShells } from "../state/threads";
