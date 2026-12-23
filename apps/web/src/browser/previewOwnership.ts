@@ -1,4 +1,4 @@
-import type { DesktopPreviewBridge, DesktopPreviewOwnership } from "@t3tools/contracts";
+import type { DesktopPreviewBridge, DesktopPreviewOwnership } from "@t3tools/contracts/ipc";
 import { create } from "zustand";
 
 /** Null until the desktop answers; a window renders no hosted webviews before it knows. */
