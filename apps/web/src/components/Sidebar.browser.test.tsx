@@ -248,11 +248,11 @@ it("keeps unrelated projects filtered out when a thread outside the filter opens
   using stack = new DisposableStack();
   const ui = useUiStateStore.getState();
   stack.defer(() => useUiStateStore.setState(ui, true));
+  const previousScopeKeys = useWindowProjectScopeStore.getState().projectScopeKeys;
+  stack.defer(() => useWindowProjectScopeStore.getState().setProjectScopeKeys(previousScopeKeys));
   const [filtered, opened, unrelated] = [project("web"), project("api"), project("docs")];
-  useUiStateStore.setState({
-    sidebarProjectScopeKeys: [`local:${filtered.workspaceRoot}`],
-    sidebarExcludedEnvironmentIds: [],
-  });
+  useUiStateStore.setState({ sidebarExcludedEnvironmentIds: [] });
+  useWindowProjectScopeStore.getState().setProjectScopeKeys([`local:${filtered.workspaceRoot}`]);
   const openedThread = threadShell(opened.id, 1);
   vi.mocked(useProjects).mockReturnValue([filtered, opened, unrelated]);
   vi.mocked(useQuietThreadShells).mockReturnValue([
@@ -282,7 +282,7 @@ it("keeps unrelated projects filtered out when a thread outside the filter opens
   });
   await screen.rerender(sidebar());
   await expect.element(screen.getByText("Thread 1").first()).toBeInTheDocument();
-  expect(useUiStateStore.getState().sidebarProjectScopeKeys).not.toEqual([]);
+  expect(useWindowProjectScopeStore.getState().projectScopeKeys).not.toEqual([]);
   await expect.element(screen.getByText("Thread 2")).not.toBeInTheDocument();
 });
 
