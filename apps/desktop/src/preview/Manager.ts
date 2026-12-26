@@ -1752,6 +1752,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           shiftKey: input.shift,
           altKey: input.alt,
         });
+      const hostWindow = host ? appWindows.get(host.id)?.window : undefined;
       if (
         hostPlatform !== "darwin" &&
         input.type === "keyDown" &&
@@ -1760,13 +1761,12 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
         !input.meta &&
         !input.shift &&
         !input.alt &&
-        currentMainWindow &&
-        host === currentMainWindow.webContents &&
+        hostWindow &&
         holdsKeyboardFocus(wc) &&
-        (input.isAutoRepeat || !forwarded || currentMainWindow.isFullScreen())
+        (input.isAutoRepeat || !forwarded || hostWindow.isFullScreen())
       ) {
         event.preventDefault();
-        if (!input.isAutoRepeat) currentMainWindow.setFullScreen(!currentMainWindow.isFullScreen());
+        if (!input.isAutoRepeat) hostWindow.setFullScreen(!hostWindow.isFullScreen());
         return;
       }
       if (forwarded && host) {
