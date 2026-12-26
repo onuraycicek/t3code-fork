@@ -7,6 +7,7 @@ import * as ElectronApp from "../../electron/ElectronApp.ts";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
 import * as DesktopClientSettings from "../../settings/DesktopClientSettings.ts";
 import * as DesktopSnapShot from "../../snapShot/DesktopSnapShot.ts";
+import * as DesktopTray from "../../window/DesktopTray.ts";
 import { CLIENT_SETTINGS_CHANGED_CHANNEL } from "../channels.ts";
 import { setClientSettings } from "./clientSettings.ts";
 
@@ -29,6 +30,9 @@ it.effect("tells every other app window that client settings changed", () =>
           Layer.succeed(DesktopSnapShot.DesktopSnapShot, {
             configure: () => Effect.void,
           } as unknown as DesktopSnapShot.DesktopSnapShot["Service"]),
+          Layer.succeed(DesktopTray.DesktopTray, {
+            configure: () => Effect.void,
+          } as unknown as DesktopTray.DesktopTray["Service"]),
           Layer.succeed(ElectronApp.ElectronApp, {
             preferredSystemLanguages: Effect.succeed(["en"]),
           } as unknown as ElectronApp.ElectronApp["Service"]),
