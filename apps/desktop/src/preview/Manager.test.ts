@@ -542,6 +542,7 @@ const makeTestAppWindow = (id: number) => {
     },
     webContents: {
       id,
+      mainFrame: { isDestroyed: () => false, visibilityState: "visible" },
       setBackgroundThrottling: throttling,
       send: () => ownershipSent.resolve(),
     },
@@ -1541,15 +1542,15 @@ describe("PreviewManager", () => {
             .mockReturnValueOnce(second.promise);
           const hostThrottling = vi.fn();
           yield* manager.registerAppWindow(
-{
-            isDestroyed: () => false,
-            once: vi.fn(),
-            webContents: Object.assign(makeTestHostWebContents(), {
-              setBackgroundThrottling: hostThrottling,
-            }),
-          } as never,
-{ primary: true },
-);
+            {
+              isDestroyed: () => false,
+              once: vi.fn(),
+              webContents: Object.assign(makeTestHostWebContents(), {
+                setBackgroundThrottling: hostThrottling,
+              }),
+            } as never,
+            { primary: true },
+          );
           const one = yield* capture.pipe(Effect.forkChild({ startImmediately: true }));
           const two = yield* capture.pipe(Effect.forkChild({ startImmediately: true }));
           yield* TestClock.adjust(0);
@@ -1615,13 +1616,13 @@ describe("PreviewManager", () => {
         yield* manager.registerWebview("tab_capture_throttling_1", 41);
         yield* manager.registerWebview("tab_capture_throttling_2", 42);
         yield* manager.registerAppWindow(
-{
-          isDestroyed: () => false,
-          once: vi.fn(),
-          webContents: Object.assign(host, { setBackgroundThrottling }),
-        } as never,
-{ primary: true },
-);
+          {
+            isDestroyed: () => false,
+            once: vi.fn(),
+            webContents: Object.assign(host, { setBackgroundThrottling }),
+          } as never,
+          { primary: true },
+        );
 
         yield* manager.startRecording("tab_capture_throttling_1");
         host.displayMediaHandler()?.({ frame: host.mainFrame }, () => {});
@@ -1879,6 +1880,8 @@ describe("PreviewManager", () => {
           } as never,
           { primary: true },
         );
+        // Registering a window announces preview ownership; only later sends matter here.
+        mainWebContents.send.mockClear();
         const capturing = yield* Queue.unbounded<boolean>();
         const sizes = yield* Queue.unbounded<PreviewManager.PreviewTabState["viewerSize"]>();
         let size: PreviewManager.PreviewTabState["viewerSize"] = null;
