@@ -2,6 +2,7 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useNavigate, useParams } from "@tanstack/react-router";
+import { useMessages } from "gt-react";
 import { PanelBottomIcon, PanelRightIcon, XIcon } from "lucide-react";
 import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
@@ -817,6 +818,7 @@ function PaneTab({
   paneFocused: boolean;
   context: PaneTreeContext;
 }) {
+  const m = useMessages();
   const key = scopedThreadKey(threadRef);
   const active = leaf.activeKey === key;
   const thread = useThreadShell(threadRef);
@@ -864,7 +866,7 @@ function PaneTab({
       {project ? <ProjectFavicon project={project} className="size-3.5 shrink-0" /> : null}
       {status ? (
         <span
-          aria-label={status.label}
+          aria-label={m(status.label)}
           className={cn(
             "size-1.5 shrink-0 rounded-full",
             status.dotClass,
