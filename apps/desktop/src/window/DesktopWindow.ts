@@ -730,6 +730,9 @@ export const make = Effect.gen(function* () {
         // Guest fullscreen propagates to the embedder; both must opt out to keep it inside the webview.
         // The app's own fullscreen elements reach OS fullscreen through syncHtmlFullscreen.
         disableHtmlFullscreenWindowResize: true,
+        // Chromium shares and saves zoom per address, and every app window has the same one. The
+        // main window keeps that saved zoom; the others are isolated so each zooms on its own.
+        ...(primary ? {} : { zoomMode: "isolated" }),
       },
     });
     if (yield* Ref.get(desktopState.quitting)) {
@@ -1017,6 +1020,8 @@ export const make = Effect.gen(function* () {
           ...iconOption,
           // The chat draws its own header, like the main window.
           ...getWindowTitleBarOptions(shouldUseDarkColors, environment.platform),
+          // Pop-outs all share one blank address; each follows only the window that opened it.
+          webPreferences: { zoomMode: "isolated" },
         },
       };
     });
@@ -1241,6 +1246,16 @@ export const make = Effect.gen(function* () {
         });
       }
     });
+    // A new window starts at its source's zoom. The load discards a level set before it commits.
+    const initialZoomLevel = Option.match(input.sourceWindow ?? Option.none(), {
+      onNone: () => 0,
+      onSome: (source) => (source.isDestroyed() ? 0 : source.webContents.getZoomLevel()),
+    });
+    if (initialZoomLevel !== 0) {
+      window.webContents.once("did-navigate", () => {
+        if (!window.isDestroyed()) window.webContents.setZoomLevel(initialZoomLevel);
+      });
+    }
     // Ctrl+wheel bypasses menus; guest contents emit their own zoom-changed event.
     window.webContents.on("zoom-changed", (_event, direction) => {
       if (window.isDestroyed()) return;
