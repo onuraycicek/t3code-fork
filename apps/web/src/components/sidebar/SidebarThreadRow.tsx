@@ -2392,6 +2392,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           "aria-busy": isRegeneratingTitle || undefined,
           className: rowSurfaceClassName,
           onClick: handleClick,
+          onFocusCapture: prepareSnooze,
+          onPointerOverCapture: prepareSnooze,
           onDoubleClick: handleDoubleClick,
           onKeyDown: handleKeyDown,
           onContextMenu: handleContextMenu,
@@ -2415,8 +2417,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         snoozeButton={
           showSnoozeButton ? (
             <SnoozeMenuButton
+              prepare={snoozePrepared}
               open={snoozeMenuOpen}
-              onOpenChange={setSnoozeMenuOpen}
+              onOpenChange={handleSnoozeOpenChange}
               onSnooze={handleSnoozePreset}
               timestampFormat={props.timestampFormat}
               environmentId={thread.environmentId}
