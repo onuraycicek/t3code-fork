@@ -208,7 +208,7 @@ const make = Effect.gen(function* () {
         stopListening();
         return;
       }
-      const window = yield* windows.main;
+      const window = yield* windows.primary;
       if (Option.isNone(window) || window.value.webContents.isDestroyed()) return;
       const contents = window.value.webContents;
       if (contents !== listening) {
