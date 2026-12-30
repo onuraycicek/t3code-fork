@@ -253,7 +253,7 @@ function layerPool(
         options.onErrorBox || options.onQuit
           ? Layer.mock(ElectronApp.ElectronApp, { quit: options.onQuit ?? Effect.void })
           : ElectronApp.layer,
-        Layer.mock(ElectronWindow.ElectronWindow, { main: Effect.succeedNone }),
+        Layer.mock(ElectronWindow.ElectronWindow, { primary: Effect.succeedNone }),
         Layer.mock(ElectronTheme.ElectronTheme, {}),
         DesktopShutdown.layer,
         Layer.mock(DesktopLifecycle.DesktopLifecycle, {
