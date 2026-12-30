@@ -83,7 +83,7 @@ function setup(initial: Electron.ActivationArguments | null = null) {
         platform: "win32",
       } as DesktopEnvironment.DesktopEnvironment["Service"]),
       Layer.succeed(ElectronWindow.ElectronWindow, {
-        main: Effect.succeedSome(window),
+        primary: Effect.succeedSome(window),
       } as ElectronWindow.ElectronWindow["Service"]),
       Layer.succeed(DesktopWindow.DesktopWindow, {
         activate: Effect.sync(() => {
