@@ -65,6 +65,7 @@ import {
   buildSidebarProjectSnapshots,
   resolveSidebarProjectScope,
 } from "../sidebarProjectGrouping";
+import { useUiStateStore } from "../uiStateStore";
 import { useWindowProjectScopeStore } from "../windowProjectScope";
 import { environmentProjects } from "../state/projects";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
@@ -842,6 +843,7 @@ export function startThreadNotifications(
     void nativeNotifications?.setReady(false).catch(() => undefined);
     unsubscribeSettings();
     unsubscribeSidebarScope();
+    unsubscribeProjectScope();
     for (const unsubscribe of unsubscribeProjects) unsubscribe();
     unsubscribeEnvironmentIds();
     for (const unsubscribe of unsubscribeHidden) unsubscribe();

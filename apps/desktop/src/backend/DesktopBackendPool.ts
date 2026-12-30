@@ -257,7 +257,7 @@ export const layer = Layer.effect(
 
     const offerTurnOffLocalEnvironment = Effect.fn("desktop.backendPool.offerTurnOff")(
       function* () {
-        const mainWindow = Option.getOrUndefined(yield* electronWindow.main);
+        const mainWindow = Option.getOrUndefined(yield* electronWindow.primary);
         if (mainWindow !== undefined) yield* electronWindow.reveal(mainWindow);
         const { response } = yield* electronDialog.showMessageBox(
           DesktopHomeOwner.serviceOwnedHomePrompt(),
