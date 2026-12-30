@@ -673,6 +673,7 @@ describe("DesktopWindow", () => {
         const fake = makeFakeBrowserWindow();
         const source = makeFakeBrowserWindow();
         source.getBounds.mockReturnValue({ x: 100, y: 50, width: 1200, height: 800 });
+        source.setZoomLevel(1.5);
         const createdWindowOptions: Electron.BrowserWindowConstructorOptions[] = [];
         const createCount = yield* Ref.make(0);
         const mainWindow = yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none());
@@ -698,6 +699,15 @@ describe("DesktopWindow", () => {
             ),
             [["env:a", "env:b"], [""]],
           );
+          // App windows share an address, so only isolated zoom keeps them apart.
+          assert.deepEqual(
+            createdWindowOptions.map(({ webPreferences }) => webPreferences?.zoomMode),
+            ["isolated", "isolated"],
+          );
+          for (const [eventName, listener] of fake.webContentsOnce.mock.calls) {
+            if (eventName === "did-navigate") listener();
+          }
+          assert.deepEqual(fake.setZoomLevel.mock.calls, [[1.5]]);
           assert.isFalse(fake.windowListeners.has("resize"));
           assert.equal(fake.maximize.mock.calls.length, 0);
           assert.equal(fake.openDevTools.mock.calls.length, 0);
@@ -1162,6 +1172,7 @@ describe("DesktopWindow", () => {
           [options?.width, options?.height, options?.titleBarStyle],
           [1024, 800, "hiddenInset"],
         );
+        assert.equal(options?.webPreferences?.zoomMode, "isolated");
         assert.deepEqual(openHandler(popout), { action: "deny" });
 
         const answerPermission = vi.mocked(
