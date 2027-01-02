@@ -398,7 +398,7 @@ export function resolveSidebarDropTarget(
       ? below?.kind === "group" || (below?.kind === "thread" && !loose(below))
       : loose(before);
   if (section === "active" && crosses) return null;
-  const leads = (item: Exclude<SidebarListItem, { kind: "marker" }>) =>
+  const leads = (item: Exclude<SidebarListItem, { kind: "marker" } | SidebarProjectListItem>) =>
     item.group === undefined
       ? item.kind === "thread" && item.captain === true
       : captainGroups.has(item.group);
