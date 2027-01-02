@@ -8,6 +8,7 @@ import {
   layoutTabs,
   mergeLayoutTabs,
   moveThreadTagChanges,
+  pickLaunchTab,
   pickWorkspaceForWindow,
   reorderWorkspaces,
   threadWorkspaceIds,
@@ -169,5 +170,28 @@ describe("layoutForServer", () => {
     const sent = layoutForServer(value);
     expect(ids(sent)).toEqual(["1"]);
     expect(sent.draftTabKeys).toEqual([]);
+  });
+});
+
+describe("pickLaunchTab", () => {
+  const layout = (activeKey: string | null, history: string[]) => ({
+    root: { kind: "leaf" as const, id: "p", tabs: ["a", "b", "new"].map(tab), activeKey },
+    focusedPaneId: "p",
+    history,
+    draftTabKeys: [],
+  });
+  const untouched = (ref: { threadId: string }) => ref.threadId === "new";
+
+  it("reopens the focused tab", () => {
+    expect(pickLaunchTab(layout("e:b", ["e:b", "e:a"]), untouched)).toEqual(tab("b"));
+  });
+
+  it("skips an untouched new chat for the last used thread", () => {
+    expect(pickLaunchTab(layout("e:new", ["e:new", "e:gone", "e:a"]), untouched)).toEqual(tab("a"));
+  });
+
+  it("keeps the new chat when it is all there is, and has nothing for an empty layout", () => {
+    expect(pickLaunchTab(layout("e:new", ["e:new"]), untouched)).toEqual(tab("new"));
+    expect(pickLaunchTab({ ...layout(null, []), root: null }, untouched)).toBeNull();
   });
 });

@@ -100,3 +100,10 @@ body.chat-pane-dragging {
 [data-chat-pane-tabs]::-webkit-scrollbar {
   display: none;
 }
+/* On phones the sidebar button sits in the chat header; keep it below the tab strip
+   (PANE_STRIP_HEIGHT) instead of on top of the first tab. */
+@media (max-width: 767px) {
+  :root:not(.electron):has([data-chat-panes]) [data-sidebar-control] {
+    top: calc(var(--workspace-controls-top) + 30px);
+  }
+}

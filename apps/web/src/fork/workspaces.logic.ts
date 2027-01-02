@@ -8,6 +8,7 @@ import {
   collectLeaves,
   findLeaf,
   findLeafByThreadKey,
+  leafActiveThread,
   type ChatPaneLeaf,
   type ChatPaneNode,
 } from "./chatPanes.logic";
@@ -43,6 +44,27 @@ export function nextWorkspaceName(names: readonly string[]): string {
 /** A workspace's tabs in a fixed order: panes as laid out, tabs as in their strip. */
 export function layoutTabs(layout: PaneLayout): ScopedThreadRef[] {
   return layout.root ? collectLeaves(layout.root).flatMap((leaf) => leaf.tabs) : [];
+}
+
+/**
+ * The tab an app launched on `/` opens: the focused one, or the most recently used other
+ * tab while the focused one is an untouched new chat. Null when there is nothing to reopen.
+ */
+export function pickLaunchTab(
+  layout: PaneLayout,
+  isUntouchedDraft: (threadRef: ScopedThreadRef) => boolean,
+): ScopedThreadRef | null {
+  if (!layout.root) return null;
+  const leaves = collectLeaves(layout.root);
+  const focused = leaves.find((leaf) => leaf.id === layout.focusedPaneId) ?? leaves[0]!;
+  const active = leafActiveThread(focused);
+  if (active && !isUntouchedDraft(active)) return active;
+  const tabs = new Map(layoutTabs(layout).map((tab) => [scopedThreadKey(tab), tab]));
+  for (const key of layout.history) {
+    const tab = tabs.get(key);
+    if (tab && !isUntouchedDraft(tab)) return tab;
+  }
+  return active;
 }
 
 export type TabActivity = "wait" | "run" | "done" | "error";

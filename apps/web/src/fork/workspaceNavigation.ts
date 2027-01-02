@@ -1,26 +1,30 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
+import { composerDraftHasUserContent, useComposerDraftStore } from "../composerDraftStore";
+import { isElectron } from "../env";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { findLeaf, leafActiveThread } from "./chatPanes.logic";
-import type { PaneLayout } from "./chatPanesStore";
+import { snapshotPaneLayout, type PaneLayout } from "./chatPanesStore";
 import { draftRouteIdForTab } from "./draftTabs";
+import { pickLaunchTab } from "./workspaces.logic";
 import { findWorkspaceForThread, revealWorkspaceTab, useWorkspacesStore } from "./workspacesStore";
 
 /** The router's navigate, loosened so hooks and the router object can both pass it. */
 export type RouteNavigate = (options: { to: string; params?: Record<string, string> }) => unknown;
 
-/** Moves the route to `threadRef` (its draft route while it is still a draft). */
-function navigateToThread(threadRef: ScopedThreadRef, navigate: RouteNavigate): void {
+/** The route of `threadRef` (its draft route while it is still a draft). */
+function threadRouteOptions(threadRef: ScopedThreadRef): Parameters<RouteNavigate>[0] {
   const draftId = draftRouteIdForTab(threadRef);
-  if (draftId) {
-    navigate({ to: "/draft/$draftId", params: { draftId } });
-    return;
-  }
-  navigate({
+  if (draftId) return { to: "/draft/$draftId", params: { draftId } };
+  return {
     to: "/$environmentId/$threadId",
     params: buildThreadRouteParams(threadRef) as Record<string, string>,
-  });
+  };
+}
+
+function navigateToThread(threadRef: ScopedThreadRef, navigate: RouteNavigate): void {
+  navigate(threadRouteOptions(threadRef));
 }
 
 /** The route mirrors the focused tab, so it follows a freshly loaded workspace's one. */
@@ -68,4 +72,29 @@ export function workspaceNotificationLabel(
     .getState()
     .workspaces.find((workspace) => workspace.id === workspaceId)?.name;
   return name ? `${name} · ${title}` : title;
+}
+
+/** True until the page's first visit to `/`, when the page itself was opened plainly there. */
+let launchPending =
+  typeof window !== "undefined" &&
+  !isElectron &&
+  window.location.pathname === "/" &&
+  window.location.search === "";
+
+/**
+ * Where an app opened on `/` should go instead of starting a new chat: an installed web
+ * app always launches there. Answers once per page load, so closing the last tab or a
+ * missing thread still lands on a new chat.
+ */
+export function takeLaunchRoute(): Parameters<RouteNavigate>[0] | null {
+  if (!launchPending) return null;
+  launchPending = false;
+  const threadRef = pickLaunchTab(snapshotPaneLayout(), (ref) => {
+    const draftId = draftRouteIdForTab(ref);
+    return (
+      draftId !== null &&
+      !composerDraftHasUserContent(useComposerDraftStore.getState().getComposerDraft(draftId))
+    );
+  });
+  return threadRef && threadRouteOptions(threadRef);
 }

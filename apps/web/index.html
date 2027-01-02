@@ -413,6 +413,29 @@
         color: #f5f5f5;
       }
 
+      /* iOS 26+ blurs the top of a Home Screen app, smearing the chat tabs, unless an opaque
+         fixed element over 10px tall touches the top edge; the status bar then takes its
+         color. Clipping the background to (no) text keeps the strip itself invisible. */
+      .ios-status-bar-strip {
+        display: none;
+      }
+
+      @media (display-mode: standalone) {
+        @supports (-webkit-touch-callout: none) {
+          .ios-status-bar-strip {
+            display: block;
+            position: fixed;
+            inset: 0 0 auto;
+            z-index: 2147483647;
+            height: 11px;
+            pointer-events: none;
+            background-color: inherit;
+            -webkit-background-clip: text;
+            background-clip: text;
+          }
+        }
+      }
+
       #boot-shell {
         position: relative;
         overflow: hidden;
@@ -738,6 +761,7 @@
     <title>T3 Code</title>
   </head>
   <body>
+    <div class="ios-status-bar-strip" aria-hidden="true"></div>
     <div id="root">
       <div id="boot-shell">
         <div id="boot-shell-card" aria-label="T3 Code splash screen">

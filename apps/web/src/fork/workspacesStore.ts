@@ -203,7 +203,15 @@ function readLeases(): Leases {
   return typeof raw === "object" && raw !== null ? (raw as Leases) : {};
 }
 
+/**
+ * An iOS Home Screen app has one window and its own storage. iOS ends it without
+ * `pagehide`, so a lease found there is always its own leftover, never another window.
+ */
+const singleWindowApp =
+  typeof navigator !== "undefined" && "standalone" in navigator && navigator.standalone === true;
+
 function busyIdsFor(token: string, leases: Leases = readLeases()): string[] {
+  if (singleWindowApp) return [];
   const now = Date.now();
   return Object.entries(leases)
     .filter(([, lease]) => lease.token !== token && now - lease.at < LEASE_STALE_MS)

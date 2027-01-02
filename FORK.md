@@ -99,6 +99,10 @@ files only carry small hook-up edits:
   `contracts/src/index.ts`, `server/src/ws.ts` (handlers in `layerWsRpc`), `auth/RpcAuthorization.ts`,
   `observability/RpcInstrumentation.ts`, `server.ts` (layer),
   `client-runtime/src/rpc/client.ts` (subscription tag).
+- `routes/_chat.index.tsx`: `takeLaunchRoute` in `beforeLoad`, so a web app opened on `/`
+  returns to its last tab instead of starting a new chat.
+- `apps/web/index.html`: `.ios-status-bar-strip`, which turns off the iOS 26+ blur over the
+  top of the Home Screen app.
 - `ThreadNotificationCoordinator.tsx`: notification text via `workspaceNotificationLabel`, clicks via `openNotifiedThread`.
 - `Sidebar.tsx`, `Sidebar.logic.ts`, `Sidebar.drag.ts`: call sites into
   `fork/useSidebarProjectGrouping`, `fork/sidebarProjectItems`,
